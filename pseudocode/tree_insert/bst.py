@@ -1,4 +1,9 @@
-def run(tree, v):
+def run(tree, values):
+    for v in values:
+        yield from insert(tree, v)
+
+
+def insert(tree, v):
     if tree.root is None:
         tree.root = Node(v)
         yield "new root " + str(v)

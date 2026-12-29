@@ -1,5 +1,29 @@
 /* Stylesheet for every notebook; marimo copies it into each widget. */
 
+/* One text size. marimo's own depends on the frame's height, which follows the
+   notebook's, so text grew when an algorithm had more code. */
+html {
+  font-size: 100% !important;
+}
+
+/* The font of the pages around the notebook. */
+:root {
+  --marimo-text-font: Georgia, serif;
+  --marimo-heading-font: Georgia, serif;
+}
+
+/* marimo draws the text below the figure larger than the labels, the step
+   buttons smaller, and the download buttons taller. */
+.output-area p,
+.output-area .markdown {
+  font-size: 0.875rem;
+}
+:host(marimo-button) button,
+:host(marimo-download) :is(a, button) {
+  height: 2rem;
+  font-size: 0.875rem;
+}
+
 /* Keep loading spinners turning when reduced motion is on, so the GIF
    download shows it is working. */
 @media (prefers-reduced-motion: reduce) {

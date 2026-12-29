@@ -1,16 +1,63 @@
 """Graph and tree types for algorithms to manipulate.
 
-Each has a ``snapshot()`` method, which :func:`algoviz.capture.snapshot` uses
-to record it. Graph node positions are computed once, so nodes do not move
-during an animation.
+Each is a :class:`Structure`, and its ``snapshot()`` returns a view: exactly what
+a figure in :mod:`algoviz.draw` needs. Graph node positions are computed once, so
+nodes do not move during an animation.
 """
 
 from __future__ import annotations
 
 import math
+from abc import ABC, abstractmethod
 from collections import namedtuple
+from dataclasses import dataclass
 
 Edge = namedtuple("Edge", "src dst weight")
+
+
+class Structure(ABC):
+    """Something an algorithm works on that is not a plain list or dict.
+
+    Every subclass in this file can be used in an algorithm without importing it.
+    """
+
+    # Record it in every frame, even when only an outer function holds it.
+    in_every_frame = True
+
+    @abstractmethod
+    def snapshot(self):
+        """A :class:`View` of it as it is now, which later changes must not affect."""
+
+
+class View:
+    """What a figure needs from a structure. ``XView`` is the view of an ``X``."""
+
+
+@dataclass(frozen=True)
+class GraphView(View):
+    """What the graph figure draws."""
+
+    nodes: list
+    edges: list         # (u, v, weight)
+    directed: bool
+    positions: dict     # node -> (x, y)
+
+
+@dataclass(frozen=True)
+class NodeView(View):
+    """A tree node, and all that is below it."""
+
+    id: int             # tells which node in the tree a variable holds
+    keys: list
+    children: list      # views, or None for an empty place
+    meta: dict
+
+
+@dataclass(frozen=True)
+class TreeView(View):
+    """What the tree figure draws."""
+
+    root: NodeView | None
 
 
 # --------------------------------------------------------------------------
@@ -18,7 +65,7 @@ Edge = namedtuple("Edge", "src dst weight")
 # --------------------------------------------------------------------------
 
 
-class Graph:
+class Graph(Structure):
     """Adjacency-list graph with fixed node positions.
 
     ``edges`` takes ``(u, v)`` or ``(u, v, weight)``; the default weight is 1.
@@ -26,11 +73,7 @@ class Graph:
     ways through :meth:`Out`.
     """
 
-    # Recorded even when only an outer frame holds it.
-    is_holder = True
-
-    def __init__(self, nodes, edges, directed=False, positions=None,
-                 layout="spring", seed=0):
+    def __init__(self, nodes, edges, directed=False, positions=None, seed=0):
         self.nodes = list(nodes)
         self.directed = bool(directed)
         self._edges = []
@@ -44,7 +87,7 @@ class Graph:
             if not self.directed:
                 self._link(v, u, w)
         self.positions = dict(positions) if positions else _layout(
-            self.nodes, self._edges, layout, seed, self.directed
+            self.nodes, self._edges, seed, self.directed
         )
 
     def _link(self, u, v, w):
@@ -104,16 +147,15 @@ class Graph:
         )
 
     def snapshot(self):
-        return {
-            "kind": "graph",
-            "nodes": list(self.nodes),
-            "edges": [tuple(e) for e in self._edges],
-            "directed": self.directed,
-            "positions": {n: tuple(p) for n, p in self.positions.items()},
-        }
+        return GraphView(
+            nodes=list(self.nodes),
+            edges=[tuple(e) for e in self._edges],
+            directed=self.directed,
+            positions={n: tuple(p) for n, p in self.positions.items()},
+        )
 
 
-def _layout(nodes, edges, kind, seed, directed=False):
+def _layout(nodes, edges, seed, directed=False):
     """Node positions scaled to [-1, 1] on both axes.
 
     DAGs are drawn in layers and trees by depth. Other graphs use the best of
@@ -129,11 +171,7 @@ def _layout(nodes, edges, kind, seed, directed=False):
     g.add_nodes_from(nodes)
     g.add_edges_from(pairs)
     try:
-        if kind == "circular":
-            pos = nx.circular_layout(g)
-        elif kind == "shell":
-            pos = nx.shell_layout(g)
-        elif directed and nx.is_directed_acyclic_graph(g):
+        if directed and nx.is_directed_acyclic_graph(g):
             layers = [sorted(layer, key=nodes.index)
                       for layer in nx.topological_generations(g)]
             pos = _best_layered(g, layers, pairs, seed)
@@ -227,13 +265,16 @@ def _circle(nodes):
 # --------------------------------------------------------------------------
 
 
-class Node:
+class Node(Structure):
     """A binary or 2-3 tree node.
 
     Binary nodes use ``value``, ``left`` and ``right``; 2-3 nodes use
     ``keys`` and ``children``. Extra keyword arguments go into ``meta``, and
     ``meta["note"]`` is drawn beside the node (AVL heights, for example).
     """
+
+    # The tree it belongs to is recorded instead.
+    in_every_frame = False
 
     def __init__(self, value=None, keys=None, children=None, **meta):
         if keys is not None:
@@ -281,24 +322,25 @@ class Node:
     def is_leaf(self):
         return not any(c is not None for c in self.children)
 
-    def snapshot(self):
-        return {
-            "kind": "node",
-            # Lets the renderer match a `node` local to its place in the tree.
-            "id": id(self),
-            "keys": list(self.keys),
-            "meta": {k: v for k, v in self.meta.items()
-                     if isinstance(v, (int, float, str, bool, type(None)))},
-            "children": [c.snapshot() if c is not None else None
-                         for c in self.children],
-        }
+    def snapshot(self, above=()):
+        """``above`` holds the ids of the nodes this one hangs from."""
+        if id(self) in above:
+            raise ValueError(
+                f"node {self.value} is linked to one of its own descendants"
+            )
+        above = (*above, id(self))
+        return NodeView(
+            id=id(self),
+            keys=list(self.keys),
+            children=[c.snapshot(above) if c is not None else None
+                      for c in self.children],
+            meta={k: v for k, v in self.meta.items()
+                  if isinstance(v, (int, float, str, bool, type(None)))},
+        )
 
 
-class Tree:
+class Tree(Structure):
     """Holds the root, so an algorithm can replace it via ``tree.root``."""
-
-    # Recorded even when only an outer frame holds it.
-    is_holder = True
 
     def __init__(self, root=None):
         self.root = root
@@ -324,16 +366,14 @@ class Tree:
                 cur = cur.right
 
     def snapshot(self):
-        return {
-            "kind": "tree",
-            "root": self.root.snapshot() if self.root is not None else None,
-        }
+        return TreeView(self.root.snapshot() if self.root is not None else None)
 
 
 def graph_from_text(text, directed=False, start=None):
     """Parse an adjacency list into ``(graph, start, error)``.
 
-    Also checks that ``start`` names a node (case-insensitively).
+    Also checks that ``start`` names a node (case-insensitively). With no
+    ``start``, the first node is used.
     """
     from .inputs import parse_adjacency
 
@@ -342,15 +382,21 @@ def graph_from_text(text, directed=False, start=None):
         return None, None, error
     graph = Graph(nodes, edges, directed=directed)
     if start is None:
-        return graph, None, None
-    typed = str(start).strip()
+        return graph, graph.nodes[0], None
+    chosen, error = find_node(graph, start)
+    return (None, None, error) if error else (graph, chosen, None)
+
+
+def find_node(graph, text):
+    """``(node, error)`` for a node's name as typed, in any case."""
+    typed = str(text).strip()
+    if not typed:
+        return None, "Type the name of a node to start from."
     by_case = {str(n).lower(): n for n in graph.nodes}
     chosen = typed if typed in graph.nodes else by_case.get(typed.lower())
     if chosen is None:
-        return None, None, (
-            f"`{typed}` is not a node. Available: {', '.join(graph.nodes)}."
-        )
-    return graph, chosen, None
+        return None, f"`{typed}` is not a node. Available: {', '.join(graph.nodes)}."
+    return chosen, None
 
 
 def bst_from(values):

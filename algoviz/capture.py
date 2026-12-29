@@ -7,12 +7,19 @@ locals. No marimo import, so this runs in plain tests.
 
 from __future__ import annotations
 
+import ast
 import inspect
 import random as _random
 import textwrap
 from typing import NamedTuple
 
+from .structs import Structure, View
+
 MAX_FRAMES = 5000
+# Loop turns and calls allowed between yields before a run counts as stuck.
+MAX_ITERATIONS = 200_000
+# The name an algorithm's source calls the budget by.
+TICK = "__tick__"
 DEFAULT_SEED = 0
 
 _SCALARS = (bool, int, float, str, bytes, type(None))
@@ -55,12 +62,15 @@ def _simple(value) -> bool:
 def snapshot(value):
     """Copy ``value`` so later mutation does not change the recorded frame.
 
-    Objects with a ``snapshot()`` method describe themselves (see
-    :mod:`algoviz.structs`). Containers are copied element-wise; anything
+    A :class:`~algoviz.structs.Structure` describes itself. Containers are copied element-wise; anything
     else that is not a scalar becomes :data:`OPAQUE`.
     """
-    if hasattr(value, "snapshot") and callable(value.snapshot):
-        return value.snapshot()
+    if isinstance(value, Structure):
+        view = value.snapshot()
+        if not isinstance(view, View):
+            raise TypeError(f"`{type(value).__name__}.snapshot()` has to return a "
+                            f"`View`, not `{type(view).__name__}`")
+        return view
     if isinstance(value, list):
         return [snapshot(v) for v in value]
     if isinstance(value, tuple):
@@ -88,11 +98,11 @@ def frame_chain(gen):
 
 
 def record(gen):
-    """Snapshot the innermost frame's locals, plus holders from outer frames.
+    """Snapshot the innermost frame's locals, plus structures from outer frames.
 
     A recursive helper may only see a subtree, so objects in outer frames
-    whose class sets ``is_holder`` (Tree, Graph) are added too, unless the
-    inner frame already uses the name.
+    whose class sets ``in_every_frame`` (Tree, Graph) are added too, unless
+    the inner frame already uses the name.
     """
     chain = frame_chain(gen)
     recorded = {}
@@ -102,7 +112,8 @@ def record(gen):
             recorded[name] = snap
     for frame in reversed(chain[:-1]):
         for name, value in frame.f_locals.items():
-            if name not in recorded and getattr(type(value), "is_holder", False):
+            if (name not in recorded and isinstance(value, Structure)
+                    and value.in_every_frame):
                 recorded[name] = snapshot(value)
     return recorded
 
@@ -119,6 +130,54 @@ def seed_everything(seed=DEFAULT_SEED):
     np.random.seed(seed)
 
 
+class _Budget:
+    """Raises once a run takes ``MAX_ITERATIONS`` turns without yielding.
+
+    Without it an endless loop would hang the browser tab, where Python cannot
+    be interrupted.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.left = MAX_ITERATIONS
+
+    def tick(self):
+        self.left -= 1
+        if self.left < 0:
+            raise TimeoutError(
+                f"ran {MAX_ITERATIONS:,} loop iterations or calls without "
+                "reaching a `yield`; is this loop endless?"
+            )
+        return True
+
+
+class _AddTicks(ast.NodeTransformer):
+    """Call the budget at the start of every loop turn and function.
+
+    A ``try`` inside a loop cannot swallow the error for good, because the
+    loop's next turn raises it again.
+    """
+
+    def _call(self, node):
+        call = ast.Call(ast.Name(TICK, ast.Load()), [], [])
+        return ast.fix_missing_locations(ast.copy_location(call, node))
+
+    def _body(self, node):
+        self.generic_visit(node)
+        first = node.body[0]
+        node.body.insert(0, ast.copy_location(ast.Expr(self._call(first)), first))
+        return node
+
+    visit_For = visit_While = visit_FunctionDef = _body  # noqa: N815
+
+    def visit_comprehension(self, node):
+        self.generic_visit(node)
+        node.ifs.append(self._call(node.iter))
+        return node
+
+
 def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
             seed=DEFAULT_SEED):
     """Execute ``source`` and record one frame per ``yield``.
@@ -130,9 +189,11 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
     ``{"locals": {name: snapshot}, "label": str | None}``.
     """
     seed_everything(seed)
-    namespace = dict(env or {})
+    budget = _Budget()
+    namespace = {**(env or {}), TICK: budget.tick}
     try:
-        exec(textwrap.dedent(source), namespace)  # noqa: S102
+        tree = _AddTicks().visit(ast.parse(textwrap.dedent(source), "<string>"))
+        exec(compile(tree, "<string>", "exec"), namespace)  # noqa: S102
     except SyntaxError as exc:
         raise AlgorithmError(
             f"syntax error on line {exc.lineno}: {exc.msg}"
@@ -151,8 +212,10 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
 
     frames, truncated = [], False
     while True:
+        budget.reset()
         try:
             label = next(gen)
+            recorded = record(gen)
         except StopIteration:
             break
         except Exception as exc:  # noqa: BLE001
@@ -162,7 +225,7 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
             break
         frames.append(
             {
-                "locals": record(gen),
+                "locals": recorded,
                 "label": label if isinstance(label, str) else None,
             }
         )
@@ -177,7 +240,7 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
             "locals": {k: s for k, s in
                        ((k, snapshot(v)) for k, v in bound.items())
                        if s is not OPAQUE},
-            "label": "finished without reaching a yield",
+            "label": "finished: no steps to show",
         })
     return frames, truncated
 
@@ -234,10 +297,6 @@ def describe(exc):
     return f"{type(exc).__name__}{where}: {exc}"
 
 
-def ints_in(frame, exclude=()):
-    """Integer locals of a frame, excluding bools."""
-    return {
-        k: v
-        for k, v in frame["locals"].items()
-        if type(v) is int and k not in exclude
-    }
+def numbers_in(frame):
+    """Number locals of a frame, excluding bools."""
+    return {k: v for k, v in frame["locals"].items() if type(v) in (int, float)}

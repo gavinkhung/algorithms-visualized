@@ -5,28 +5,29 @@
 ``structs``  Graph, Tree and Node
 ``ui``       marimo widgets and layout
 ``inputs``   sample inputs and input parsing
-``presets``  per-notebook algorithms and how to run and draw them
-``loader``   reads algorithm files from ``pseudocode/``
+``chapter``  what each chapter has to say about itself
+``chapters`` the chapters, one file each
 ``anim``     frames to GIF
 
 An algorithm is a generator function that mutates its input and yields at
 each step to show.
 """
 
-# `draw` (matplotlib), `ui` (marimo) and the presets are imported explicitly
-# by the notebooks, so the rest can be imported without them.
-from .capture import AlgorithmError, Run, capture, capture_safely, ints_in
+# `draw` (matplotlib), `ui` (marimo) and the chapters are imported explicitly
+# by the notebook, so the rest can be imported without them.
+from .capture import AlgorithmError, Run, capture, capture_safely, numbers_in
 from .inputs import (
     ARRAY_PATTERNS,
     GRAPH_SHAPES,
     MAX_NODES,
+    MAX_TREE_KEYS,
     format_adjacency,
     format_array,
     make_array,
     make_graph,
     parse_adjacency,
     parse_array,
-    whole_number,
+    parse_number,
 )
 from .structs import (
     Edge,
@@ -42,6 +43,7 @@ __all__ = [
     "ARRAY_PATTERNS",
     "GRAPH_SHAPES",
     "MAX_NODES",
+    "MAX_TREE_KEYS",
     "AlgorithmError",
     "Edge",
     "Graph",
@@ -55,10 +57,10 @@ __all__ = [
     "format_array",
     "graph_from_text",
     "heap_from",
-    "ints_in",
     "make_array",
     "make_graph",
+    "numbers_in",
     "parse_adjacency",
     "parse_array",
-    "whole_number",
+    "parse_number",
 ]

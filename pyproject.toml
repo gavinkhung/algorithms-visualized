@@ -35,3 +35,5 @@ pythonpath = ["."]
 pythonpath = ["."]
 # Re-import edited algoviz modules and mark dependent cells stale.
 auto_reload = "lazy"
+# Run every cell when a notebook opens.
+auto_instantiate = true

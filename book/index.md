@@ -10,8 +10,8 @@ site:
 
 Interactive notebooks that animate classic algorithms and data structures step by step, right in your browser. Edit the code, change the input, and watch how each algorithm responds. Happy Learning - Gavin H
 
-[![](https://img.shields.io/github/stars/gavinkhung/algorithms-visualized?style=social)](https://github.com/gavinkhung/algorithms-visualized)
-[![](https://img.shields.io/github/forks/gavinkhung/algorithms-visualized?style=social)](https://github.com/gavinkhung/algorithms-visualized)
+[![GitHub stars](https://img.shields.io/github/stars/gavinkhung/algorithms-visualized?style=social)](https://github.com/gavinkhung/algorithms-visualized)
+[![GitHub forks](https://img.shields.io/github/forks/gavinkhung/algorithms-visualized?style=social)](https://github.com/gavinkhung/algorithms-visualized)
 
 ## Array Sorting
 
@@ -24,35 +24,35 @@ We begin our journey with a simple problem: how to sort an array of numbers. Thr
 :link: ./array_sorting.md
 :header: **Selection Sort**
 
-![Selection sort](./gifs/sorting_selection.gif)
+![Selection sort](./gifs/array_sorting_selection_sort.gif)
 :::
 
 :::{card}
 :link: ./array_sorting.md
 :header: **Insertion Sort**
 
-![Insertion sort](./gifs/sorting_insertion.gif)
+![Insertion sort](./gifs/array_sorting_insertion_sort.gif)
 :::
 
 :::{card}
 :link: ./array_sorting.md
 :header: **Merge Sort**
 
-![Merge sort](./gifs/sorting_merge.gif)
+![Merge sort](./gifs/array_sorting_merge_sort.gif)
 :::
 
 :::{card}
 :link: ./array_sorting.md
-:header: **Quick Sort**
+:header: **Quicksort**
 
-![Quicksort](./gifs/sorting_quick.gif)
+![Quicksort](./gifs/array_sorting_quicksort.gif)
 :::
 
 :::{card}
 :link: ./array_sorting.md
-:header: **Heap Sort**
+:header: **Heapsort**
 
-![Heapsort](./gifs/sorting_heap.gif)
+![Heapsort](./gifs/array_sorting_heapsort.gif)
 :::
 
 ::::
@@ -66,7 +66,7 @@ We continue our journey with another problem: searching for an element in an arr
 
 :::{card}
 :link: ./array_search.md
-:header: **Linear Search**
+:header: **Linear Scan**
 
 ![Linear scan](./gifs/array_search_linear_scan.gif)
 :::
@@ -80,7 +80,7 @@ We continue our journey with another problem: searching for an element in an arr
 
 :::{card}
 :link: ./array_search.md
-:header: **Quick Select**
+:header: **Quickselect**
 
 ![Quickselect](./gifs/array_search_quickselect.gif)
 :::
@@ -110,9 +110,9 @@ Now, let's focus more on using data structures with algorithms. Can we search fa
 
 :::{card}
 :link: ./hashing.md
-:header: **Probing + Delete**
+:header: **Linear Probing + Delete**
 
-![Tombstones](./gifs/hashing_linear_probing_delete.gif)
+![Linear probing with deletion](./gifs/hashing_linear_probing_delete.gif)
 :::
 
 ::::
@@ -144,7 +144,7 @@ In other words, sorted arrays are fast to search but slow to change, while trees
 :link: ./tree_search.md
 :header: **Heap Search**
 
-![Heap search](./gifs/tree_search_heap_search_array.gif)
+![Heap search](./gifs/tree_search_heap_search.gif)
 :::
 
 ::::
@@ -194,30 +194,30 @@ Let's begin our exploration by seeing how graphs can be traversed. On a graph wi
 :link: ./graph_traversal.md
 :header: **DFS**
 
-![DFS](./gifs/traversal_dfs.gif)
+![DFS](./gifs/graph_traversal_dfs.gif)
 :::
 
 :::{card}
 :link: ./graph_traversal.md
 :header: **BFS**
 
-![BFS](./gifs/traversal_bfs.gif)
+![BFS](./gifs/graph_traversal_bfs.gif)
 :::
 
 :::{card}
 :link: ./graph_traversal.md
 :header: **Topological Sort**
 
-![Toposort](./gifs/traversal_toposort_kahn.gif)
+![Topological sort](./gifs/graph_traversal_topological_sort.gif)
 :::
 
 ::::
 
-## Shortest Paths
+## Graph Shortest Paths
 
 The first graph problem we will dive into is finding the path between two nodes with the minimum total weight, where each edge can have a different weight. The challenge is that we can't simply brute force it by listing every possible path and picking the cheapest, since a graph can have exponentially many paths. Instead, we have to leverage other data structures and algorithms, each of which comes with its own constraints.
 
-When every edge has the same weight, BFS still works. Dijkstra's algorithm handles non-negative weights by greedily settling the closest node in $O((n + m)\log n)$ time, and Bellman–Ford also handles negative weights in $O(n * m)$ time.
+When every edge has the same weight, BFS still works. Dijkstra's algorithm handles non-negative weights by greedily settling the closest node in $O((n + m)\log n)$ time, and Bellman–Ford also handles negative weights in $O(nm)$ time.
 
 ::::{grid} 1 2 2 3
 :class: text-center
@@ -301,7 +301,7 @@ Trees
 Graphs
 
 - [Topological Sort](https://github.com/gavinkhung/algorithms-visualized/tree/main/notes/graphs/topological_sort.pdf)
-- [Tarjan's Connected Components](https://github.com/gavinkhung/algorithms-visualized/tree/main/notes/graphs/tarjans_connect_components.pdf)
+- [Tarjan's Strongly Connected Components](https://github.com/gavinkhung/algorithms-visualized/tree/main/notes/graphs/tarjans_connect_components.pdf)
 - [Bellman–Ford and Dijkstra](https://github.com/gavinkhung/algorithms-visualized/tree/main/notes/graphs/bellman_ford_dijskstra.pdf)
 - [Minimum Spanning Trees](https://github.com/gavinkhung/algorithms-visualized/tree/main/notes/graphs/minimum_spanning_tree.pdf)
 - [Greedy Algorithms](https://github.com/gavinkhung/algorithms-visualized/tree/main/notes/graphs/greedy_algorithms.pdf)

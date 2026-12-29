@@ -10,8 +10,6 @@ import io
 
 from PIL import Image
 
-from . import draw
-
 # Longer runs are sampled down to this many frames.
 MAX_GIF_FRAMES = 120
 
@@ -28,14 +26,11 @@ def thin(frames, limit=MAX_GIF_FRAMES):
     return picked
 
 
-def to_gif(frames, path, kind="array", fps=6, limit=MAX_GIF_FRAMES,
-           renderer=None):
+def to_gif(frames, path, renderer, fps=6, limit=MAX_GIF_FRAMES):
     """Write ``frames`` to ``path`` as an animated GIF.
 
-    ``kind`` picks the renderer unless ``renderer`` is given. Returns the
-    number of frames written.
+    Returns the number of frames written.
     """
-    renderer = renderer or draw.RENDERERS[kind]
     data, count = gif_bytes(frames, renderer, fps, limit)
     with open(path, "wb") as fh:
         fh.write(data)
@@ -59,7 +54,7 @@ def gif_bytes(frames, renderer, fps=6, limit=MAX_GIF_FRAMES):
         buf.seek(0)
         images.append(Image.open(buf).convert("RGB"))
 
-    # A run can change figure size (merge sort's scratch row appears with
+    # A run can change figure size (merge sort's second row appears with
     # its first merge), and a GIF needs one canvas: pad every frame to it.
     width = max(im.width for im in images)
     height = max(im.height for im in images)

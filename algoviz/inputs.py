@@ -13,18 +13,19 @@ ARRAY_PATTERNS = ["random", "sorted", "reversed", "duplicates"]
 
 # Longest array accepted from the text field.
 MAX_LEN = 64
+# Most values a tree can show with readable labels.
+MAX_TREE_KEYS = 32
 
 
-def make_array(pattern, n, seed=0):
-    """An array of the values 1..n in the given pattern."""
-    if pattern == "sorted":
-        return list(range(1, n + 1))
-    if pattern == "reversed":
-        return list(range(n, 0, -1))
+def make_array(pattern, n, top=None, seed=0):
+    """``n`` values in the given pattern: 1..n, or spread over 1..top."""
     if pattern == "duplicates":
         return [(i % 3) + 1 for i in range(n)]
-    values = list(range(1, n + 1))
+    values = list(range(1, (top or n) + 1))
     random.Random(seed).shuffle(values)
+    values = values[:n]
+    if pattern in ("sorted", "reversed"):
+        values.sort(reverse=pattern == "reversed")
     return values
 
 
@@ -66,13 +67,17 @@ def parse_array(text, max_len=MAX_LEN):
     return values, None
 
 
-def whole_number(value, label="v"):
-    """A number box's value as ``(int, None)``, or ``(None, message)``.
+def parse_number(text, label="v", whole=False):
+    """One number as ``(number, None)``, or ``(None, message)``.
 
-    marimo gives ``None`` for an empty box and a float for a decimal.
+    Read like an array's values, so a search can match any of them.
     """
-    if value is None:
-        return None, f"Type a number for `{label}`."
+    values, _ = parse_array(text)
+    if values is None or len(values) != 1:
+        return None, f"Type one number for `{label}`."
+    value = values[0]
+    if not whole:
+        return value, None
     if value != int(value):
         return None, f"`{label}` must be a whole number, not {value}."
     return int(value), None
@@ -89,10 +94,6 @@ MAX_NODES = 26
 _LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
-def node_name(i):
-    return _LETTERS[i] if i < len(_LETTERS) else f"N{i}"
-
-
 def make_graph(shape, n=7, seed=0, max_weight=9):
     """Generate ``(nodes, edges, directed)`` with seeded random weights.
 
@@ -103,7 +104,7 @@ def make_graph(shape, n=7, seed=0, max_weight=9):
     """
     n = max(2, min(int(n), MAX_NODES))
     rng = random.Random(f"{shape}|{n}|{seed}")
-    nodes = [node_name(i) for i in range(n)]
+    nodes = list(_LETTERS[:n])
     seen = set()
     edges = []
 
@@ -159,13 +160,14 @@ def make_graph(shape, n=7, seed=0, max_weight=9):
 def format_adjacency(nodes, edges, directed=False):
     """Format as an adjacency list, one line per node.
 
-    Undirected edges are listed under both endpoints.
+    An undirected edge is listed once, under the node that comes first, so
+    there is only one place to edit it.
     """
     out = {node: [] for node in nodes}
     for u, v, w in edges:
-        out.setdefault(u, []).append((v, w))
-        if not directed:
-            out.setdefault(v, []).append((u, w))
+        if not directed and nodes.index(v) < nodes.index(u):
+            u, v = v, u
+        out[u].append((v, w))
     lines = []
     for node in nodes:
         listed = ", ".join(f"{v}({w})" for v, w in out.get(node, []))
@@ -179,10 +181,15 @@ def _parse_neighbour(item):
         head, _, tail = item.partition("(")
         name, raw = head.strip(), tail[:-1].strip()
     else:
-        parts = item.split()
-        name, raw = parts[0], (parts[1] if len(parts) > 1 else None)
+        name, *rest = item.split(maxsplit=1)
+        raw = rest[0] if rest else None
     if not name:
         return None, "missing neighbour name"
+    if "(" in name or ")" in name:
+        return None, f"`{item}` has an unmatched bracket"
+    if ":" in name or ";" in name or (raw and len(raw.split()) > 1):
+        return None, (f"`{item}` is not one neighbour; separate neighbours "
+                      "with commas, as in `B(4), C(2)`")
     if raw is None:
         return (name, 1), None
     try:
@@ -192,6 +199,8 @@ def _parse_neighbour(item):
             weight = float(raw)
         except ValueError:
             return None, f"`{raw}` is not a weight"
+        if not math.isfinite(weight):
+            return None, f"`{raw}` is not a finite weight"
     return (name, weight), None
 
 
@@ -199,12 +208,12 @@ def parse_adjacency(text, directed=False):
     """Parse an adjacency list into ``(nodes, edges, error)``.
 
     Accepts ``A: B(4), C(2)``, ``A: B 4, C 2`` or ``A: B, C`` (weight 1).
-    Blank lines and ``#`` comments are ignored. In an undirected graph a
-    repeated back-edge counts once.
+    Blank lines and ``#`` comments are ignored. A repeated edge counts once,
+    and must have the same weight.
     """
     nodes = []
     edges = []
-    seen = set()
+    seen = {}
 
     def note(name):
         if name not in nodes:
@@ -240,8 +249,13 @@ def parse_adjacency(text, directed=False):
             note(target)
             key = (source, target) if directed else frozenset((source, target))
             if key in seen:
+                if seen[key] != weight:
+                    return None, None, (
+                        f"Line {lineno}: `{source}`-`{target}` has weight "
+                        f"{weight} here but {seen[key]} earlier."
+                    )
                 continue
-            seen.add(key)
+            seen[key] = weight
             edges.append((source, target, weight))
 
     if not nodes:

@@ -1,5 +1,6 @@
-def run(tree, v):
-    yield from insert(tree, None, tree.root, v)
+def run(tree, values):
+    for v in values:
+        yield from insert(tree, None, tree.root, v)
 
 
 def height(node):
