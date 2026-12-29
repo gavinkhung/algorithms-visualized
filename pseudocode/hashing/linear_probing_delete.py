@@ -31,7 +31,11 @@ def run(A, v, nbuckets):
             break
         b = (b + 1) % nbuckets
         probes = probes + 1
-        yield "probe " + str(b)
+        if probes < nbuckets:
+            yield "probe " + str(b)
+    else:
+        yield str(v) + " is not in the table: nothing to delete"
+        return False
 
     b = v % nbuckets
     probes = 0
@@ -41,9 +45,8 @@ def run(A, v, nbuckets):
             yield "found (should not happen)"
             return True
         passed = "walk past tombstone at " if buckets[b] == TOMB else "walk past "
-        label = passed + str(b)
+        yield passed + str(b)
         b = (b + 1) % nbuckets
         probes = probes + 1
-        yield label
     yield "correctly not found"
     return False

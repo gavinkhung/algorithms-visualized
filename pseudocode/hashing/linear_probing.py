@@ -22,6 +22,7 @@ def run(A, v, nbuckets):
             return True
         b = (b + 1) % nbuckets
         probes = probes + 1
-        yield "probe " + str(b)
+        if probes < nbuckets:
+            yield "probe " + str(b)
     yield "not found"
     return False

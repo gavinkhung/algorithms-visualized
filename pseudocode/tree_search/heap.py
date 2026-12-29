@@ -1,5 +1,6 @@
 def run(A, v):
-    yield from probe(A, 0, v)
+    if not (yield from probe(A, 0, v)):
+        yield str(v) + " not found"
 
 
 def probe(A, x, v):

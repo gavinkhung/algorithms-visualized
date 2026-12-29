@@ -29,7 +29,10 @@ def run(tree, v):
             attach(tree, grand, parent, rotate(parent, node))
             attach(tree, great, grand, rotate(grand, node))
             yield "zig-zag"
-    yield "at root"
+    if v == node.value:
+        yield "found " + str(v) + ", now the root"
+    else:
+        yield str(v) + " not found: " + str(node.value) + " is now the root"
 
 
 def path_to(root, target):

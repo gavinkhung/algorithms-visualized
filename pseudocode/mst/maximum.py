@@ -23,3 +23,5 @@ def run(graph, start):
         reached.add(edge.dst)
         total = total + edge.weight
         yield "take it (total " + str(total) + ")"
+    if len(MST_edges) != graph.n_nodes - 1:
+        yield "graph is disconnected: this is a spanning forest"
