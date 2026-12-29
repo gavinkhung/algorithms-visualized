@@ -1,8 +1,5 @@
-<!-- Loading message, shown until the notebook draws its first output.
-     __NOTEBOOK__ is replaced with the notebook's name when it is added. -->
+<!-- Loading message, shown until the notebook draws its first output. -->
 <div id="algoviz-loading" role="status" aria-live="polite">
-  <img class="algoviz-preview" src="previews/__NOTEBOOK__.gif" alt=""
-       onerror="this.remove()">
   <div class="algoviz-spinner"></div>
   <p class="algoviz-title">Starting the visualizer…</p>
   <p class="algoviz-detail">
@@ -20,7 +17,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 0.75rem;
-    padding: 3rem 1rem 1rem;
+    padding: 10rem 1rem 1rem;
     background: #fff;
     color: #333;
     font-family: Georgia, serif;
@@ -30,13 +27,6 @@
   #algoviz-loading.done {
     opacity: 0;
     pointer-events: none;
-  }
-  /* A preview of the default algorithm while Python starts. */
-  .algoviz-preview {
-    max-width: min(520px, 90vw);
-    height: auto;
-    border-radius: 6px;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
   }
   #algoviz-loading p {
     margin: 0;
@@ -91,4 +81,62 @@
       }
     }, 250);
   })();
+</script>
+<style>
+  /* marimo's notebook menu: not needed on a read-only page, and it sat under
+     the site's theme toggle. */
+  [data-testid="notebook-actions-dropdown"] {
+    display: none !important;
+  }
+  /* The page lines the frame up with its text, so drop marimo's margins. The
+     4px leaves room for focus outlines; book/style.css allows for it. */
+  :root {
+    --content-width-medium: 100% !important;
+  }
+  #App > div {
+    padding-inline: 4px !important;
+  }
+  .output-area {
+    padding-inline: 0 !important;
+  }
+</style>
+<script>
+  // Fit the frame on the page to the notebook, instead of a fixed height
+  // that leaves a gap or cuts content off. The page and this frame share an
+  // origin, so the frame can be resized from here.
+  (function () {
+    var box = window.frameElement && window.frameElement.parentElement;
+    if (!box) return;
+    setInterval(function () {
+      var app = document.getElementById("App");
+      if (!app || document.getElementById("algoviz-loading")) return;
+      // #App scrolls, so its own height is the frame's; measure its children.
+      var height = 0;
+      for (var i = 0; i < app.children.length; i++) {
+        height += app.children[i].getBoundingClientRect().height;
+      }
+      height = Math.max(400, Math.ceil(height) + 8);
+      box.style.setProperty("height", height + "px", "important");
+    }, 250);
+  })();
+</script>
+<script>
+  // marimo shows a label beside these controls but does not tie it to them, so
+  // a screen reader would read them out without a name. Controls are replaced
+  // as the notebook runs, so keep looking.
+  setInterval(function () {
+    document
+      .querySelectorAll(
+        "marimo-slider, marimo-text, marimo-text-area, marimo-code-editor"
+      )
+      .forEach(function (host) {
+        var root = host.shadowRoot;
+        var label = root && root.querySelector("label");
+        var control =
+          root && root.querySelector("input, textarea, [role=slider], [role=textbox]");
+        if (label && control && !control.hasAttribute("aria-label")) {
+          control.setAttribute("aria-label", label.textContent);
+        }
+      });
+  }, 1000);
 </script>

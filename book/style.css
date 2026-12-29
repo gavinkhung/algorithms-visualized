@@ -61,9 +61,11 @@ article.article {
   height: 1000px;
 }
 
-/* Embeds span the full page width. */
+/* Embeds start where the text does and use the rest of the page. The notebook
+   has a 4px margin (utils/loading.html). */
 article > :has(iframe[src*="/embed/"]) {
-  grid-column: page-start / page-end;
+  grid-column: body-start / page-end;
+  margin-inline: -4px;
 }
 
 /* Taller on narrow screens, where the visualizer's panes stack. */
@@ -81,4 +83,43 @@ article > :has(iframe[src*="/embed/"]) {
 /* No external-link arrow after badge images. */
 a:has(img) .link-icon {
   display: none;
+}
+
+/* Dark mode: the dark banner (utils/make_banner.py; the build copies it
+   beside this stylesheet). */
+.dark .myst-article-header-background {
+  background-image: url("banner_dark.png") !important;
+}
+
+/* A solid title box, so that the banner does not show through it. */
+.myst-article-header-banner {
+  background-color: var(--myst-color-bg);
+}
+
+/* Dark mode: the visualizers and landing-page animations are drawn as light
+   images, so invert their brightness and turn the hues back, keeping each
+   colour's meaning. `lighten` lets the page show through their black
+   background. */
+.dark iframe[src*="/embed/"],
+.dark .myst-card img {
+  filter: invert(0.92) hue-rotate(180deg);
+  mix-blend-mode: lighten;
+}
+
+/* The theme button floats over the banner and the page, so give it a solid
+   background. */
+.myst-theme-button:not(:hover) {
+  background-color: #ffffff;
+}
+.dark .myst-theme-button:not(:hover) {
+  background-color: #1c1917;
+}
+
+/* Dark mode: the theme leaves the "Back to Article" button light and its bar
+   blue. */
+.dark .myst-article > .border-y {
+  background-color: #292524;
+}
+.dark a.bg-slate-200:not(:hover) {
+  background-color: #1c1917;
 }
