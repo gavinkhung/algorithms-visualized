@@ -26,6 +26,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Normally about two minutes; stops a hung build from running for hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
