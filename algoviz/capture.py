@@ -14,7 +14,7 @@ import textwrap
 from collections import deque
 from typing import NamedTuple
 
-from .structs import Structure, View
+from .structs import Node, Structure, Tree, View
 
 MAX_FRAMES = 5000
 # Loop turns and calls allowed between yields before a run counts as stuck.
@@ -119,6 +119,47 @@ def record(gen):
     return recorded
 
 
+class _Calls:
+    """The tree of a run's recursive calls so far.
+
+    Only a call that reaches a ``yield`` is in it.
+    """
+
+    def __init__(self):
+        self.tree = Tree()
+        self.running = []   # (frame, its node), outermost first
+
+    def after(self, chain):
+        """``(tree, current node)``, both views, at a step in ``chain``."""
+        # A function that mentions its own name is recursive.
+        chain = [f for f in chain if f.f_code.co_name in f.f_code.co_names]
+        same = 0
+        while same < min(len(chain), len(self.running)) \
+                and chain[same] is self.running[same][0]:
+            same += 1
+        del self.running[same:]
+        for frame in chain[same:]:
+            node = Node(keys=[], children=[])
+            if self.running:
+                self.running[-1][1].children.append(node)
+            else:
+                self.tree.root = node
+            self.running.append((frame, node))
+        for frame, node in self.running:
+            node.keys = _works_on(frame.f_locals)
+        return self.tree.snapshot(), \
+            self.running[-1][1].snapshot() if self.running else None
+
+
+def _works_on(loc):
+    """A call's part of ``A``, or else its first number or name."""
+    low = next((loc[k] for k in ("l", "lo") if type(loc.get(k)) is int), None)
+    high = next((loc[k] for k in ("h", "hi") if type(loc.get(k)) is int), None)
+    if isinstance(loc.get("A"), list) and None not in (low, high):
+        return loc["A"][low:high]
+    return [v for v in loc.values() if type(v) in (int, float, str)][:1]
+
+
 def seed_everything(seed=DEFAULT_SEED):
     """Seed ``random`` and numpy so runs and graph layouts are repeatable."""
     if seed is None:
@@ -205,7 +246,7 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
     ``seed=None`` leaves the RNGs unseeded.
 
     Returns ``(frames, truncated)``; each frame is
-    ``{"locals": {name: snapshot}, "label": str | None,
+    ``{"locals": {name: snapshot}, "label": str | None, "calls": (tree, node),
     "line": int, "ran": [int]}``.
     ``line`` is where the run is, and ``ran`` has the lines run since the last step.
     """
@@ -231,12 +272,13 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
             "frame, and mutate the input in place rather than returning a copy."
         )
 
-    frames, truncated = [], False
+    frames, truncated, calls = [], False, _Calls()
     while True:
         budget.reset()
         try:
             label = next(gen)
             recorded = record(gen)
+            tree = calls.after(frame_chain(gen))
         except StopIteration:
             break
         except Exception as exc:  # noqa: BLE001
@@ -248,6 +290,7 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
             {
                 "locals": recorded,
                 "label": label if isinstance(label, str) else None,
+                "calls": tree,
                 "line": frame_chain(gen)[-1].f_lineno,
                 "ran": sorted(ran),
             }

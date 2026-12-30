@@ -34,6 +34,7 @@ project:
       children:
         - file: array_sorting.md
         - file: array_search.md
+        - file: recursion.md
         - file: hashing.md
 
     - title: Trees
