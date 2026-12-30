@@ -1214,6 +1214,20 @@ assert sys.modules["algoviz.capture"].Structure is new.Structure
     assert done.returncode == 0, done.stderr
 
 
+def test_recursive_calls_form_a_tree():
+    from algoviz import chapters
+
+    run, _ = chapters.load("recursion").run_card("Merge Sort Calls")
+
+    def parts(node):
+        return [node.keys, *map(parts, node.children)]
+
+    assert parts(run.frames[-1]["calls"][0].root) == [
+        [1, 2, 3, 4, 5, 6, 7, 8],
+        [[2, 3, 5, 6], [[2, 5], [[5]], [[2]]], [[3, 6], [[6]], [[3]]]],
+        [[1, 4, 7, 8], [[1, 4], [[1]], [[4]]], [[7, 8], [[8]], [[7]]]]]
+
+
 def test_steps_know_which_lines_ran():
     source = """
 def run(A):

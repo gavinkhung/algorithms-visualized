@@ -87,6 +87,29 @@ We continue our journey with another problem: searching for an element in an arr
 
 ::::
 
+## Recursion
+
+Merge sort and quicksort solve a problem by splitting it into smaller ones. Drawing every call as a tree shows where the $O(n \log n)$ comes from: each level holds at most $n$ elements, and there are about $\log_2 n$ levels when the splits are even.
+
+::::{grid} 1 2 2 3
+:class: text-center
+
+:::{card}
+:link: /recursion/?algorithm=merge-sort-calls
+:header: **Merge Sort Calls**
+
+![Merge sort calls](./gifs/recursion_merge_sort_calls.gif)
+:::
+
+:::{card}
+:link: /recursion/?algorithm=quicksort-calls
+:header: **Quicksort Calls**
+
+![Quicksort calls](./gifs/recursion_quicksort_calls.gif)
+:::
+
+::::
+
 ## Hash Tables
 
 Now, let's focus more on using data structures with algorithms. Can we search faster than $O(\log n)$? By giving up order, hash tables find, insert, and delete in expected $O(1)$ time using the concept of hash functions to calculate an index in an array. There is no free lunch, so we have to handle collisions.

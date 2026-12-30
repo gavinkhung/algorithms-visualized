@@ -812,12 +812,12 @@ def _find_tree(loc):
 def _place(node, depth, counter, out):
     """Lay out nodes by in-order position and depth; return the node's x.
 
-    Nodes with three children (2-3 nodes) are centred over their children.
+    Nodes with three or more children, or room for only one, are centred over them.
     """
     if node is None:
         return None
     kids = node.children
-    if sum(c is not None for c in kids) > 2:
+    if sum(c is not None for c in kids) > 2 or (len(kids) == 1 and kids[0]):
         xs = [_place(c, depth + 1, counter, out) for c in kids]
         xs = [x for x in xs if x is not None]
         x = (xs[0] + xs[-1]) / 2
@@ -983,6 +983,21 @@ def render_heap(frame, **more):
     return render_tree(heap_tree(frame), **more)
 
 
+def calls_tree(frame):
+    """The step, with the tree of its recursive calls in place of any other."""
+    tree, node = frame["calls"]
+    return {**frame, "locals": {
+        name: value for name, value in frame["locals"].items()
+        if name == "A" or type(value) is int and name not in SCRATCH_CURSORS
+    } | {"tree": tree, "node": node}}
+
+
+@figure("calls", needs=list)
+def render_calls(frame, **more):
+    """Draw the recursive calls so far as a tree, with ``A`` below."""
+    return render_tree(calls_tree(frame), **more)
+
+
 # Largest node diameter in pixels.
 MAX_NODE_PX = 46
 
@@ -1141,7 +1156,9 @@ def renderer(figure, frames=(), highlight=()):
     """
     if figure == "heap":
         frames = [heap_tree(frame) for frame in frames]
-    if figure in ("tree", "heap"):
+    if figure == "calls":
+        frames = [calls_tree(frame) for frame in frames]
+    if figure in ("tree", "heap", "calls"):
         return functools.partial(
             RENDERERS[figure], highlight=highlight, layout=tree_layout(frames))
     return RENDERERS[figure]

@@ -46,6 +46,7 @@ and to this table.
 | 2D arrays | Any list of lists or tuples is drawn as a table. The red cell is at the first of these pairs that is defined: `row` and `col`, `i` and `j`, `r` and `c`, or `l` and `r`. Only 25 rows and columns around it are drawn. The names for green and amber nodes below also colour cells, if they hold `(row, column)` pairs. Arrays with 3 or more dimensions show an error. |
 | Trees | Any `Tree`. `node`, `cur` or `current` is the red node. Every list gets a row below. |
 | Heaps | `A` is the heap, and `n` is how many of its values are in it. `x` is the position of the red node. |
+| Recursive calls | Any function that calls itself. `l` or `lo` and `h` or `hi` say which part of `A` a call works on. Without them, a call shows its first number or name. |
 | Hash tables | `buckets` is the table: a list of lists for chaining, or a flat list for probing. `b`, `idx` or `slot` is the red bucket, and `item` the red entry in its chain. |
 | Graphs | Any `Graph`, with the names below. A list of lists gets a table below. |
 
