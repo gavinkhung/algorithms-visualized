@@ -1,4 +1,4 @@
-.PHONY: help test validate notebook banner build dev clean
+.PHONY: help test validate steps notebook banner build dev clean
 
 # Delete a target whose recipe failed, so a half-written file is rebuilt.
 .DELETE_ON_ERROR:
@@ -23,6 +23,7 @@ ALGOVIZ    := $(wildcard algoviz/*.py algoviz/chapters/*.py)
 help:
 	@echo "make test                       run the test suite"
 	@echo "make validate [CHAPTER=...]     say what is wrong with a chapter (default: all of them)"
+	@echo "make steps [CHAPTER=...]        put a chapter's steps in one picture per algorithm"
 	@echo "make notebook [CHAPTER=...]     edit a chapter's notebook (default array_sorting)"
 	@echo "make banner                     redraw the banner and link preview images"
 	@echo "make build                      build the site into book/_build/  (npx)"
@@ -38,6 +39,9 @@ test:
 # CHAPTER has a default for `make notebook`; only one that was given counts here.
 validate:
 	uv run python utils/validate.py $(if $(filter command line environment,$(origin CHAPTER)),$(CHAPTER))
+
+steps:
+	uv run python utils/steps.py $(CHAPTER)
 
 # --no-skew-protection keeps open tabs working after a server restart.
 notebook:

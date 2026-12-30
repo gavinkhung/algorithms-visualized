@@ -4,12 +4,12 @@ def sort(A):
 
 def heapsort(A, n):
     yield from heapify(A, n)
-    k = n - 1
-    while k > 0:
-        A[0], A[k] = A[k], A[0]
+    while n > 1:
+        # The heap is A[:n], and its largest value moves just behind it.
+        n = n - 1
+        A[0], A[n] = A[n], A[0]
         yield "extract max"
-        yield from sink(A, k, 0)
-        k = k - 1
+        yield from sink(A, n, 0)
 
 
 def heapify(A, n):

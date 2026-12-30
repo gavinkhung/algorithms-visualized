@@ -109,7 +109,7 @@ class Graphs:
         return inputs.format_adjacency(*inputs.make_graph(kind, n))
 
     def read(self, text, kind):
-        graph, _, error = graph_from_text(text, directed=kind.startswith("dag"))
+        graph, _, error = graph_from_text(text, directed=inputs.is_directed(kind))
         return _checked(graph, error)
 
 

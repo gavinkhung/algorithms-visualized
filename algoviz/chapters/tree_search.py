@@ -8,7 +8,7 @@ from pseudocode.tree_search import bst, heap, splay
 
 CHAPTER = Chapter(
     algorithms={"BST Search": bst, "Splay Search": splay, "Heap Search": heap},
-    figure={"BST Search": "tree", "Splay Search": "tree", "Heap Search": "array"},
+    figure={"BST Search": "tree", "Splay Search": "tree", "Heap Search": "heap"},
     source=Values(Slider(3, 20, 9), longest=MAX_TREE_KEYS),
     options={"v": Box("5", "search v")},
     args=lambda name, values, options: (

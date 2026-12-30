@@ -11,6 +11,7 @@ import ast
 import inspect
 import random as _random
 import textwrap
+from collections import deque
 from typing import NamedTuple
 
 from .structs import Structure, View
@@ -18,8 +19,8 @@ from .structs import Structure, View
 MAX_FRAMES = 5000
 # Loop turns and calls allowed between yields before a run counts as stuck.
 MAX_ITERATIONS = 200_000
-# The name an algorithm's source calls the budget by.
-TICK = "__tick__"
+# The names an algorithm's source calls the budget and the line notes by.
+TICK, LINE = "__tick__", "__line__"
 DEFAULT_SEED = 0
 
 _SCALARS = (bool, int, float, str, bytes, type(None))
@@ -71,7 +72,7 @@ def snapshot(value):
             raise TypeError(f"`{type(value).__name__}.snapshot()` has to return a "
                             f"`View`, not `{type(view).__name__}`")
         return view
-    if isinstance(value, list):
+    if isinstance(value, (list, deque)):
         return [snapshot(v) for v in value]
     if isinstance(value, tuple):
         return tuple(snapshot(v) for v in value)
@@ -156,18 +157,36 @@ class _Budget:
 class _AddTicks(ast.NodeTransformer):
     """Call the budget at the start of every loop turn and function.
 
+    Every statement also notes its line, just before it runs.
+
     A ``try`` inside a loop cannot swallow the error for good, because the
     loop's next turn raises it again.
     """
 
-    def _call(self, node):
-        call = ast.Call(ast.Name(TICK, ast.Load()), [], [])
+    def _call(self, node, name=TICK, *args):
+        call = ast.Call(ast.Name(name, ast.Load()), list(args), [])
         return ast.fix_missing_locations(ast.copy_location(call, node))
 
+    def _note(self, node, at):
+        """A statement for the place of ``at`` that notes the line of ``node``."""
+        return ast.copy_location(
+            ast.Expr(self._call(at, LINE, ast.Constant(node.lineno))), at)
+
+    def generic_visit(self, node):
+        super().generic_visit(node)
+        for field in ("body", "orelse", "finalbody"):
+            block = getattr(node, field, None)
+            if isinstance(block, list) and not isinstance(node, (ast.Module, ast.ClassDef)):
+                setattr(node, field, [
+                    new for old in block for new in (self._note(old, old), old)])
+        return node
+
     def _body(self, node):
-        self.generic_visit(node)
         first = node.body[0]
-        node.body.insert(0, ast.copy_location(ast.Expr(self._call(first)), first))
+        self.generic_visit(node)
+        # A loop's own line runs again at every turn.
+        own = [] if isinstance(node, ast.FunctionDef) else [self._note(node, first)]
+        node.body[:0] = [ast.copy_location(ast.Expr(self._call(first)), first), *own]
         return node
 
     visit_For = visit_While = visit_FunctionDef = _body  # noqa: N815
@@ -186,11 +205,13 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
     ``seed=None`` leaves the RNGs unseeded.
 
     Returns ``(frames, truncated)``; each frame is
-    ``{"locals": {name: snapshot}, "label": str | None}``.
+    ``{"locals": {name: snapshot}, "label": str | None,
+    "line": int, "ran": [int]}``.
+    ``line`` is where the run is, and ``ran`` has the lines run since the last step.
     """
     seed_everything(seed)
-    budget = _Budget()
-    namespace = {**(env or {}), TICK: budget.tick}
+    budget, ran = _Budget(), set()
+    namespace = {**(env or {}), TICK: budget.tick, LINE: ran.add}
     try:
         tree = _AddTicks().visit(ast.parse(textwrap.dedent(source), "<string>"))
         exec(compile(tree, "<string>", "exec"), namespace)  # noqa: S102
@@ -227,8 +248,11 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
             {
                 "locals": recorded,
                 "label": label if isinstance(label, str) else None,
+                "line": frame_chain(gen)[-1].f_lineno,
+                "ran": sorted(ran),
             }
         )
+        ran.clear()
 
     if not frames:
         # No yield was reached (e.g. sorting one element): show the arguments.
@@ -241,6 +265,7 @@ def capture(source, entry="run", args=(), env=None, max_frames=MAX_FRAMES,
                        ((k, snapshot(v)) for k, v in bound.items())
                        if s is not OPAQUE},
             "label": "finished: no steps to show",
+            "line": 0, "ran": [],
         })
     return frames, truncated
 

@@ -40,7 +40,7 @@ def test_presets_sort_correctly():
 def test_frame_counts_are_stable():
     # Known frame counts; a change here means the animations changed.
     expected = {"Selection Sort": 55, "Insertion Sort": 35,
-                "Merge Sort": 68, "Heapsort": 59}
+                "Merge Sort": 96, "Heapsort": 59}
     for name, want in expected.items():
         frames, _ = algoviz.capture(
             sorting_presets.sources[name],
@@ -393,7 +393,7 @@ def test_a_chapter_has_no_problems(name):
     ("graph_traversal", "DFS", "A: B", "sparse", {"start": "z"}, "`z` is not a node"),
     ("graph_traversal", "BFS", "A: B", "sparse", {"start": " "}, "Type the name"),
     ("graph_traversal", "Topological Sort", "A: B", "sparse", {}, "Pick a `dag` shape"),
-    ("mst", "Kruskal", "A: B", "dag", {}, "Pick a non-`dag` shape"),
+    ("mst", "Kruskal", "A: B", "dag", {}, "Pick a shape other than"),
 ])
 def test_input_an_algorithm_cannot_use_is_explained(
         name, algorithm, text, kind, options, message):
@@ -409,7 +409,7 @@ def test_input_an_algorithm_cannot_use_is_explained(
     ("array_search", "Binary Search", "3, 1, 2", "random", "needs a sorted array"),
     ("array_search", "Linear Scan", "3, 1, 2", "random", None),
     ("shortest_path", "Dijkstra", "A: B(-1)", "dag", "non-negative weights"),
-    ("shortest_path", "Bellman–Ford", "A: B(-1)", "dag", None),
+    ("shortest_path", "Bellman-Ford", "A: B(-1)", "dag", None),
 ])
 def test_an_answer_that_may_be_wrong_has_a_warning(
         name, algorithm, text, kind, message):
@@ -832,22 +832,9 @@ def test_bellman_ford_caption_and_variable_name_the_same_pass():
     names, edges, directed = algoviz.make_graph("sparse", 8)
     graph = algoviz.Graph(names, edges, directed=directed)
     frames = algoviz.capture_safely(
-        shortest_path.sources["Bellman–Ford"], args=(graph, "A")).frames
+        shortest_path.sources["Bellman-Ford"], args=(graph, "A")).frames
     assert frames[-1]["label"].endswith("nothing changed, done")
     assert all(f["label"].startswith(f"pass {f['locals']['i']}:") for f in frames)
-
-
-def test_readme_lists_the_names_figures_look_for():
-    from pathlib import Path
-
-    from algoviz import draw
-
-    readme = (Path(__file__).parent.parent / "README.md").read_text()
-    for names in (draw.VALUE_NAMES, draw.SCRATCH_CURSORS, draw.SCRATCH_ORIGINS,
-                  *draw.CELL_CURSORS,
-                  draw.TREE_CURSORS, draw.CURSORS, draw.DONE_SETS, draw.OPEN_SETS,
-                  draw.EDGE_CURSORS, draw.EDGE_SETS, draw.PRED_MAPS, draw.DIST_MAPS):
-        assert [n for n in names if f"`{n}`" not in readme] == []
 
 
 def _table(axes):
@@ -1163,6 +1150,47 @@ def test_validate_tries_the_ends_of_each_slider(chapter, algorithm, change, mess
     assert message in " ".join(algorithm_problems(chapter, algorithm))
 
 
+def test_validate_draws_the_steps_in_between(monkeypatch):
+    from algoviz import draw
+
+    chapter = chapters.load("mst")
+    seen = []
+
+    def breaks_on_the_third(frame, *args, **kwargs):
+        seen.append(frame)
+        if len(seen) == 3:
+            raise KeyError("oops")
+        return draw.plt.figure()
+
+    monkeypatch.setattr(draw, "renderer", lambda *_: breaks_on_the_third)
+    found = " ".join(algorithm_problems(chapter, "Prim"))
+    assert "on the home page's input, step 3 of 7: KeyError: 'oops'" in found
+
+
+def test_validate_finds_runs_too_long_for_a_gif(monkeypatch):
+    import dataclasses
+
+    chapter = chapters.load("array_sorting")
+    source = dataclasses.replace(chapter.source, size=Slider(3, 20, 5))
+    chapter = dataclasses.replace(chapter, source=source)
+    found = " ".join(algorithm_problems(chapter, "Selection Sort"))
+    assert "input of size 20: 210 steps, but a downloaded GIF holds 100" in found
+
+
+def test_steps_are_numbered_and_all_in_one_picture(monkeypatch):
+    from utils import steps
+
+    texts = []
+    monkeypatch.setattr(steps.ImageDraw.ImageDraw, "text",
+                        lambda self, at, text, **_: texts.append(text))
+    run, render = chapters.load("array_sorting").run_card("Merge Sort")
+    same = [run.frames[0]] * 30     # equal steps still get their own numbers
+    page = steps.sheet(same, render)
+    assert len(texts) == steps.MOST and page.width == steps.COLUMNS * steps.WIDTH
+    numbers = [int(text.split("/")[0]) for text in texts]
+    assert numbers == sorted(set(numbers)) and numbers[0] == 1 and numbers[-1] == 30
+
+
 def test_the_notebook_starts_with_fresh_imports():
     """An edit to structs.py would otherwise leave old classes in the other files."""
     import subprocess
@@ -1184,3 +1212,17 @@ assert sys.modules["algoviz.capture"].Structure is new.Structure
     done = subprocess.run([sys.executable, "-c", code], cwd=root,
                           capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_steps_know_which_lines_ran():
+    source = """
+def run(A):
+    small = 0
+    for i in range(len(A)):
+        if A[i] < A[small]:
+            small = i
+        yield
+"""
+    frames, _ = algoviz.capture(source, args=([2, 3, 1],))
+    assert [frame["line"] for frame in frames] == [7, 7, 7]
+    assert [frame["ran"] for frame in frames] == [[3, 4, 5, 7], [4, 5, 7], [4, 5, 6, 7]]

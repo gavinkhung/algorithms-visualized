@@ -87,11 +87,15 @@ def parse_number(text, label="v", whole=False):
 # graphs
 # --------------------------------------------------------------------------
 
-GRAPH_SHAPES = ["sparse", "dense", "tree (nested)", "dag", "dag (negative)",
+GRAPH_SHAPES = ["sparse", "dense", "tree (nested)", "dag", "dag (negative)", "directed",
                 "grid"]
 
 MAX_NODES = 26
 _LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def is_directed(shape):
+    return shape.startswith(("dag", "directed"))
 
 
 def make_graph(shape, n=7, seed=0, max_weight=9):
@@ -99,6 +103,7 @@ def make_graph(shape, n=7, seed=0, max_weight=9):
 
     Undirected shapes start from a spanning tree, so they are connected. DAG
     edges always go from a lower to a higher index, so there are no cycles.
+    "directed" can have them.
     "dag (negative)" always includes A->C(1), C->D(1), A->B(3), B->C(-4),
     which Dijkstra gets wrong.
     """
@@ -111,7 +116,7 @@ def make_graph(shape, n=7, seed=0, max_weight=9):
     def add(a, b, weight):
         if a == b:
             return False
-        key = (a, b) if shape.startswith("dag") else frozenset((a, b))
+        key = (a, b) if is_directed(shape) else frozenset((a, b))
         if key in seen:
             return False
         seen.add(key)
@@ -139,6 +144,16 @@ def make_graph(shape, n=7, seed=0, max_weight=9):
         for _ in range(int(0.5 * n)):
             a, b = sorted(rng.sample(range(n), 2))
             add(nodes[a], nodes[b], rng.randint(low, max_weight))
+        return nodes, edges, True
+
+    if shape == "directed":
+        # A path with a few more edges, which go either way, so most have a cycle.
+        for a, b in zip(nodes, nodes[1:]):
+            add(a, b, rng.randint(1, max_weight))
+        while len(edges) < min(n + n // 3, n * (n - 1) // 2):
+            a, b = rng.sample(nodes, 2)
+            if (b, a) not in seen:
+                add(a, b, rng.randint(1, max_weight))
         return nodes, edges, True
 
     # Spanning tree first, for connectivity.

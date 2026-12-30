@@ -211,7 +211,7 @@ def test_graph_presets_run():
         for shape in shapes:
             _run_graph(walk_presets, name, shape)
     for name in path_presets.sources:
-        shapes = [NEGATIVE, DENSE] if name == "Bellman–Ford" else undirected
+        shapes = [NEGATIVE, DENSE] if name == "Bellman-Ford" else undirected
         for shape in shapes:
             _run_graph(path_presets, name, shape)
     for name in mst_presets.sources:
@@ -335,7 +335,7 @@ def test_bellman_ford_handles_negative_edges():
     """Bellman-ford: matches networkx on a DAG with negative weights."""
     nx = pytest.importorskip("networkx")
     g = build_graph(NEGATIVE, 9)
-    frames = _run_graph(path_presets, "Bellman–Ford", NEGATIVE, n=9)
+    frames = _run_graph(path_presets, "Bellman-Ford", NEGATIVE, n=9)
     dist = frames[-1]["locals"].get("dist") or {}
     ref = nx.DiGraph()
     ref.add_nodes_from(g.nodes)
@@ -654,7 +654,7 @@ def test_bellman_ford_on_undirected_graphs():
     """Bellman-ford relaxes undirected edges both ways, from any source."""
     for shape in ("sparse", DENSE, "grid"):
         for start in ("A", "E"):
-            frames = _run_graph(path_presets, "Bellman–Ford", shape, start)
+            frames = _run_graph(path_presets, "Bellman-Ford", shape, start)
             dijkstra = _run_graph(path_presets, "Dijkstra", shape, start)
             got = frames[-1]["locals"]["dist"]
             want = dijkstra[-1]["locals"]["dist"]
@@ -833,3 +833,31 @@ def test_graph_presets_replay_identically_across_processes():
                              capture_output=True, text=True, check=True)
         digests.add(out.stdout.strip())
     check(len(digests) == 1, "frames depend on the hash seed (set ordering)")
+
+
+def test_floyd_warshall_finds_every_distance():
+    """Floyd-Warshall: the table matches networkx, for every pair of nodes."""
+    nx = pytest.importorskip("networkx")
+    for shape in algoviz.GRAPH_SHAPES:
+        g = build_graph(shape)
+        table = _run_graph(path_presets, "Floyd-Warshall", shape)[-1]["locals"]["D"]
+        ref = nx.DiGraph() if g.directed else nx.Graph()
+        ref.add_nodes_from(g.nodes)
+        ref.add_weighted_edges_from((e.src, e.dst, e.weight) for e in g.edges)
+        expected = nx.floyd_warshall(ref)
+        for a, row in zip(g.nodes, table):
+            for b, found in zip(g.nodes, row):
+                check(found == expected[a][b], f"{shape}: {a} to {b} is {found}")
+
+
+def test_strongly_connected_components():
+    """Tarjan: the components match networkx."""
+    nx = pytest.importorskip("networkx")
+    for n in range(3, 13):
+        g = build_graph("directed", n)
+        frames = _run_graph(walk_presets, "Strongly Connected Components", "directed", n=n)
+        found = frames[-1]["locals"]["components"]
+        ref = nx.DiGraph([(e.src, e.dst) for e in g.edges])
+        check(sorted(map(sorted, found))
+              == sorted(map(sorted, nx.strongly_connected_components(ref))),
+              f"n={n}: {found}")

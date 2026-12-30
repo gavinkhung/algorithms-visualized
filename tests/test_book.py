@@ -33,3 +33,15 @@ def test_home_page_cards_use_the_names_in_the_menus():
     assert len(cards) == text.count("./gifs/")
     for header, gif in cards:
         assert names.get(gif) == header, gif
+
+
+def test_home_page_cards_open_their_own_algorithm():
+    from algoviz import ui
+
+    pages = {re.search(r"/embed/([\w-]+)\.html", page.read_text())[1]: page.stem
+             for page in (ROOT / "book").glob("*.md") if "/embed/" in page.read_text()}
+    text = (ROOT / "book" / "index.md").read_text()
+    links = re.findall(r":link: (\S+)\n:header: \*\*(.+?)\*\*", text)
+    known = {(f"/{pages[chapter].replace('_', '-')}/?algorithm={ui.slug(name)}", name)
+             for chapter in pages for name in chapters.load(chapter).algorithms}
+    assert links and set(links) <= known

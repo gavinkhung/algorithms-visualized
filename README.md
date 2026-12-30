@@ -28,8 +28,10 @@ Build the website and serve it at <http://localhost:8000>:
 make dev
 ```
 
-Open a notebook in marimo's editor (at <http://localhost:2720>):
+Open a chapter in marimo's editor (at <http://localhost:2720>):
 
 ```bash
-make notebook NOTEBOOK=notebooks/array_sorting.py
+make notebook CHAPTER=array_sorting
 ```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to add to the site and check your work.

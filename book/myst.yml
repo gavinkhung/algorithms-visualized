@@ -48,7 +48,7 @@ project:
         - file: mst.md
 
 site:
-  template: article-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%401.4.1/article-theme.zip
   options:
     hide_outline: true
     hide_toc: false

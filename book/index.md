@@ -21,35 +21,35 @@ We begin our journey with a simple problem: how to sort an array of numbers. Thr
 :class: text-center
 
 :::{card}
-:link: ./array_sorting.md
+:link: /array-sorting/?algorithm=selection-sort
 :header: **Selection Sort**
 
 ![Selection sort](./gifs/array_sorting_selection_sort.gif)
 :::
 
 :::{card}
-:link: ./array_sorting.md
+:link: /array-sorting/?algorithm=insertion-sort
 :header: **Insertion Sort**
 
 ![Insertion sort](./gifs/array_sorting_insertion_sort.gif)
 :::
 
 :::{card}
-:link: ./array_sorting.md
+:link: /array-sorting/?algorithm=merge-sort
 :header: **Merge Sort**
 
 ![Merge sort](./gifs/array_sorting_merge_sort.gif)
 :::
 
 :::{card}
-:link: ./array_sorting.md
+:link: /array-sorting/?algorithm=quicksort
 :header: **Quicksort**
 
 ![Quicksort](./gifs/array_sorting_quicksort.gif)
 :::
 
 :::{card}
-:link: ./array_sorting.md
+:link: /array-sorting/?algorithm=heapsort
 :header: **Heapsort**
 
 ![Heapsort](./gifs/array_sorting_heapsort.gif)
@@ -65,21 +65,21 @@ We continue our journey with another problem: searching for an element in an arr
 :class: text-center
 
 :::{card}
-:link: ./array_search.md
+:link: /array-search/?algorithm=linear-scan
 :header: **Linear Scan**
 
 ![Linear scan](./gifs/array_search_linear_scan.gif)
 :::
 
 :::{card}
-:link: ./array_search.md
+:link: /array-search/?algorithm=binary-search
 :header: **Binary Search**
 
 ![Binary search](./gifs/array_search_binary_search.gif)
 :::
 
 :::{card}
-:link: ./array_search.md
+:link: /array-search/?algorithm=quickselect
 :header: **Quickselect**
 
 ![Quickselect](./gifs/array_search_quickselect.gif)
@@ -95,21 +95,21 @@ Now, let's focus more on using data structures with algorithms. Can we search fa
 :class: text-center
 
 :::{card}
-:link: ./hashing.md
+:link: /hashing/?algorithm=separate-chaining
 :header: **Separate Chaining**
 
 ![Separate chaining](./gifs/hashing_separate_chaining.gif)
 :::
 
 :::{card}
-:link: ./hashing.md
+:link: /hashing/?algorithm=linear-probing
 :header: **Linear Probing**
 
 ![Linear probing](./gifs/hashing_linear_probing.gif)
 :::
 
 :::{card}
-:link: ./hashing.md
+:link: /hashing/?algorithm=linear-probing-delete
 :header: **Linear Probing + Delete**
 
 ![Linear probing with deletion](./gifs/hashing_linear_probing_delete.gif)
@@ -127,21 +127,21 @@ In other words, sorted arrays are fast to search but slow to change, while trees
 :class: text-center
 
 :::{card}
-:link: ./tree_search.md
+:link: /tree-search/?algorithm=bst-search
 :header: **BST Search**
 
 ![BST search](./gifs/tree_search_bst_search.gif)
 :::
 
 :::{card}
-:link: ./tree_search.md
+:link: /tree-search/?algorithm=splay-search
 :header: **Splay Search**
 
 ![Splay search](./gifs/tree_search_splay_search.gif)
 :::
 
 :::{card}
-:link: ./tree_search.md
+:link: /tree-search/?algorithm=heap-search
 :header: **Heap Search**
 
 ![Heap search](./gifs/tree_search_heap_search.gif)
@@ -159,21 +159,21 @@ However, ordering alone is not enough: a binary search tree is only fast if it s
 :class: text-center
 
 :::{card}
-:link: ./tree_insert.md
+:link: /tree-insert/?algorithm=bst-insert
 :header: **BST Insert**
 
 ![BST insert](./gifs/tree_insert_bst_insert.gif)
 :::
 
 :::{card}
-:link: ./tree_insert.md
+:link: /tree-insert/?algorithm=avl-insert
 :header: **AVL Insert**
 
 ![AVL insert](./gifs/tree_insert_avl_insert.gif)
 :::
 
 :::{card}
-:link: ./tree_insert.md
+:link: /tree-insert/?algorithm=2-3-insert
 :header: **2–3 Insert**
 
 ![2-3 insert](./gifs/tree_insert_2_3_insert.gif)
@@ -191,24 +191,31 @@ Let's begin our exploration by seeing how graphs can be traversed. On a graph wi
 :class: text-center
 
 :::{card}
-:link: ./graph_traversal.md
+:link: /graph-traversal/?algorithm=dfs
 :header: **DFS**
 
 ![DFS](./gifs/graph_traversal_dfs.gif)
 :::
 
 :::{card}
-:link: ./graph_traversal.md
+:link: /graph-traversal/?algorithm=bfs
 :header: **BFS**
 
 ![BFS](./gifs/graph_traversal_bfs.gif)
 :::
 
 :::{card}
-:link: ./graph_traversal.md
+:link: /graph-traversal/?algorithm=topological-sort
 :header: **Topological Sort**
 
 ![Topological sort](./gifs/graph_traversal_topological_sort.gif)
+:::
+
+:::{card}
+:link: /graph-traversal/?algorithm=strongly-connected-components
+:header: **Strongly Connected Components**
+
+![Strongly connected components](./gifs/graph_traversal_strongly_connected_components.gif)
 :::
 
 ::::
@@ -223,24 +230,31 @@ When every edge has the same weight, BFS still works. Dijkstra's algorithm handl
 :class: text-center
 
 :::{card}
-:link: ./graph_shortest_path.md
+:link: /graph-shortest-path/?algorithm=dijkstra
 :header: **Dijkstra**
 
 ![Dijkstra](./gifs/shortest_path_dijkstra.gif)
 :::
 
 :::{card}
-:link: ./graph_shortest_path.md
-:header: **Bellman–Ford**
+:link: /graph-shortest-path/?algorithm=bellman-ford
+:header: **Bellman-Ford**
 
 ![Bellman-Ford](./gifs/shortest_path_bellman_ford.gif)
 :::
 
 :::{card}
-:link: ./graph_shortest_path.md
+:link: /graph-shortest-path/?algorithm=bfs-unweighted
 :header: **BFS (Unweighted)**
 
 ![BFS shortest path](./gifs/shortest_path_bfs_unweighted.gif)
+:::
+
+:::{card}
+:link: /graph-shortest-path/?algorithm=floyd-warshall
+:header: **Floyd-Warshall**
+
+![Floyd-Warshall](./gifs/shortest_path_floyd_warshall.gif)
 :::
 
 ::::
@@ -253,14 +267,14 @@ Another problem to investigate with graphs is connecting every node as cheaply a
 :class: text-center
 
 :::{card}
-:link: ./mst.md
+:link: /mst/?algorithm=prim
 :header: **Prim**
 
 ![Prim](./gifs/mst_prim.gif)
 :::
 
 :::{card}
-:link: ./mst.md
+:link: /mst/?algorithm=kruskal
 :header: **Kruskal**
 
 ![Kruskal](./gifs/mst_kruskal.gif)

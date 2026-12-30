@@ -38,8 +38,8 @@ def playback_controls(set_step, get_playing, set_playing):
     restart = mo.ui.button(label="restart", on_change=lambda _: set_step(0))
     # Non-breaking characters, so narrow screens wrap whole buttons rather
     # than splitting their labels.
-    prev = mo.ui.button(label="\u2039\u00a0step", on_change=step(-1))
-    nxt = mo.ui.button(label="step\u00a0\u203a", on_change=step(1))
+    prev = mo.ui.button(label="\u2039\u00a0step", on_change=step(-1), tooltip="\u2190 key")
+    nxt = mo.ui.button(label="step\u00a0\u203a", on_change=step(1), tooltip="\u2192 key")
     speed = mo.ui.dropdown(options=SPEEDS, value="0.25s", label="speed")
     steps = [restart, prev, nxt]
     return speed, steps
@@ -125,7 +125,12 @@ def _png(figure):
 
 # Most frames in a downloaded GIF; longer runs are sampled. The notebooks'
 # size controls stay within it (tests/test_frame_budget.py).
-DOWNLOAD_GIF_FRAMES = 80
+DOWNLOAD_GIF_FRAMES = 100
+
+
+def slug(name):
+    """``name`` as it is written in links and file names."""
+    return re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")
 
 
 def downloads(png, frames, renderer, step, name):
@@ -135,14 +140,14 @@ def downloads(png, frames, renderer, step, name):
     """
     from .anim import gif_bytes
 
-    slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-") or "visualization"
+    stem = slug(name) or "visualization"
     return mo.hstack([
         mo.download(
-            data=png, filename=f"{slug}-step-{step}.png",
+            data=png, filename=f"{stem}-step-{step}.png",
             mimetype="image/png", label="Download frame (PNG)"),
         mo.download(
             data=lambda: gif_bytes(frames, renderer, limit=DOWNLOAD_GIF_FRAMES)[0],
-            filename=f"{slug}.gif",
+            filename=f"{stem}.gif",
             mimetype="image/gif", label="Download animation (GIF)"),
     ], justify="start", wrap=True, gap=1)
 
@@ -196,7 +201,7 @@ def two_pane(left, right):
 def editor(source):
     # Tab indents inside the editor, so say how to leave it by keyboard.
     return mo.ui.code_editor(
-        value=source.strip() + "\n", language="python",
+        value=source.strip() + "\n", language="python", max_height=480,
         label="Edit the algorithm (Esc, then Tab, to leave)",
     )
 
@@ -212,7 +217,7 @@ def chooser(options, value, label, set_step):
 
 
 def slider(start, stop, value, label, set_step):
-    return mo.ui.slider(start, stop, value=value, label=label,
+    return mo.ui.slider(start, stop, value=value, label=label, show_value=True,
                         on_change=lambda _: set_step(0))
 
 
@@ -331,9 +336,12 @@ def viewport(run, step, renderer, transport, name, extra=None, key=None):
         ),
         *([color_key(key)] if key else []),
         mo.md(f"**Step {idx + 1} / {total}**"
-              + (" _(truncated)_" if run.truncated else "")),
+              + (" (stopped here: is a loop endless?)" if run.truncated else "")),
         # Wrapped in one <p> so the readout stays on one line.
         mo.Html(f"<p style='margin:0'>{caption}{values}</p>"),
+        # For the script in utils/loading.html that marks these lines in the editor.
+        mo.Html(f"<span class='algoviz-lines' hidden data-line='{frame.get('line', 0)}' "
+                f"data-ran='{','.join(map(str, frame.get('ran', ())))}'></span>"),
     ]
     if extra is not None:
         # Edited code can put anything in the variables this reads.
@@ -368,9 +376,13 @@ def inputs(chapter, set_step):
             return slider(spec.low, spec.high, spec.first, spec.label, set_step)
         return text(spec.first, spec.label, set_step)
 
+    # A link can ask for one: /array-sorting/?algorithm=merge-sort
+    asked = mo.query_params().get("algorithm")
+    names = list(chapter.algorithms)
+    first = next((name for name in names if slug(name) == asked), names[0])
     source = chapter.source
     return (
-        chooser(chapter.algorithms, next(iter(chapter.algorithms)), "algorithm", set_step),
+        chooser(names, first, "algorithm", set_step),
         mo.ui.dictionary({
             "kind": chooser(source.kinds, source.first, source.kind_label, set_step),
             "size": control(source.size)}),
@@ -389,13 +401,14 @@ def input_box(chapter, shape, set_step):
 
 def page(chapter, algo, shape, options, box, code, run, render, step, transport):
     """The whole page: the inputs on the left, the figure on the right."""
+    figure = chapter.figure_for(algo.value)
     left = mo.vstack([
-        algo,
+        controls(algo, mo.md(f"figure: `{figure}`")),
         controls(*shape.elements.values(), *options.elements.values()),
         box,
         code,
     ])
     # The names above the bars already say what an array's colours mean.
-    key = None if chapter.figure_for(algo.value) == "array" else chapter.key
+    key = None if figure == "array" else chapter.key
     return two_pane(left, viewport(
         run, step, render, transport, name=algo.value, key=key, extra=chapter.readout))

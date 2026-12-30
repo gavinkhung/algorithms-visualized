@@ -37,17 +37,13 @@ def to_gif(frames, path, renderer, fps=6, limit=MAX_GIF_FRAMES):
     return count
 
 
-def gif_bytes(frames, renderer, fps=6, limit=MAX_GIF_FRAMES):
-    """Return ``(gif_bytes, frame_count)``.
+def pictures(frames, renderer):
+    """An image of each frame, all of them the same size.
 
     ``renderer`` takes a frame and returns a matplotlib figure.
     """
-    if not frames:
-        raise ValueError("no frames to animate")
-    picked = thin(frames, limit)
-
     images = []
-    for frame in picked:
+    for frame in frames:
         fig = renderer(frame)
         buf = io.BytesIO()
         fig.savefig(buf, format="png", dpi=fig.dpi)
@@ -63,6 +59,15 @@ def gif_bytes(frames, renderer, fps=6, limit=MAX_GIF_FRAMES):
         page = Image.new("RGB", (width, height), "white")
         page.paste(im, (0, 0))
         canvas.append(page)
+    return canvas
+
+
+def gif_bytes(frames, renderer, fps=6, limit=MAX_GIF_FRAMES):
+    """Return ``(gif_bytes, frame_count)``."""
+    if not frames:
+        raise ValueError("no frames to animate")
+    picked = thin(frames, limit)
+    canvas = pictures(picked, renderer)
     out = io.BytesIO()
     canvas[0].save(out, format="GIF", save_all=True,
                    append_images=canvas[1:], duration=int(1000 / fps), loop=0)

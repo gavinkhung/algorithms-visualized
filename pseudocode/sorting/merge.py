@@ -3,6 +3,7 @@ def sort(A):
 
 
 def merge_sort(A, l, h):
+    yield "merge_sort"
     if h - l <= 1:
         return
     m = l + (h - l) // 2
@@ -16,6 +17,7 @@ def merge(A, l, m, h):
     i = l
     j = m
     k = 0
+    yield "merge the two halves"
     while i < m and j < h:
         if A[i] <= A[j]:
             T[k] = A[i]
@@ -23,7 +25,7 @@ def merge(A, l, m, h):
         else:
             T[k] = A[j]
             j = j + 1
-        yield
+        yield "copy the smaller one"
         k = k + 1
     while i < m:
         T[k] = A[i]

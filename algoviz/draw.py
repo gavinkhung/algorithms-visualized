@@ -288,6 +288,10 @@ def bars(ax, values, pointers, top, low=0, origin=0, span=None,
             ax.text(origin + x, hs[x] + (offset if above else -offset),
                     str(value).replace("inf", "∞"), ha="center",
                     va="bottom" if above else "top", fontsize=value_pt)
+        elif isinstance(value, str):
+            ax.text(origin + x, offset, value, ha="center", va="bottom",
+                    fontsize=VALUE_PT, fontweight="bold", parse_math=False,
+                    color=colors[x] if x in at else INK)
     for idx, names in at.items():
         for name in names:
             row = lane[name]
@@ -366,8 +370,18 @@ def _cell_text(value):
     return text if len(text) <= LONG_CELL else text[:LONG_CELL - 1] + "…"
 
 
-def grid(ax, rows, loc):
+def _cells(loc, names):
+    """The ``(row, column)`` pairs in the first of ``names`` that is in ``loc``."""
+    found = next((loc[n] for n in names if isinstance(loc.get(n), (list, set))), ())
+    return {v for v in found if isinstance(v, tuple) and len(v) == 2
+            and all(type(x) is int for x in v)}
+
+
+def grid(ax, rows, loc, labels=None):
     """Draw a 2D list as a table, one line per inner list.
+
+    The sets that colour a graph's nodes also colour cells, if they hold
+    ``(row, column)`` pairs. ``labels`` are names for the rows and columns.
 
     A pair from ``CELL_CURSORS`` points at a row and a column, and the cell
     where they meet is the current one. Only the part of a very large table
@@ -412,25 +426,34 @@ def grid(ax, rows, loc):
     size = min(VALUE_PT, 0.6 * tall * 72, 0.8 * wide * 72 / (0.62 * max(longest, 1)))
     ax.set_xlim(0, width)
     ax.set_ylim(height, 0)
+    done, opened = _cells(loc, DONE_SETS), _cells(loc, OPEN_SETS)
     for r, row in enumerate(texts):
         for c, text in enumerate(row):
             here = (r, c) == (row_at, column_at)
             x, y = strip + c * wide, strip + r * tall
+            cell = (r + shown_rows.start, c + shown_columns.start)
+            face = (NODE_CURRENT if here else NODE_DONE if cell in done
+                    else NODE_OPEN if cell in opened else NODE_IDLE)
             ax.add_patch(plt.Rectangle(
                 (x, y), wide, tall, linewidth=0.8, edgecolor=OUTLINE,
-                facecolor=NODE_CURRENT if here else NODE_IDLE))
+                facecolor=face))
             ax.text(x + wide / 2, y + tall / 2, text, ha="center",
                     va="center", fontsize=size, parse_math=False,
-                    color="white" if here else INK)
+                    color=INK if face == NODE_IDLE else "white")
 
-    def pointer(name, x, y):
+    def pointer(name, x, y, color=None):
         ax.text(x, y, name, ha="center", va="center", fontweight="bold",
                 fontsize=_fit_pt(ax, name, strip / width, POINTER_PT),
-                color=color_for(name))
+                color=color or color_for(name))
 
-    if row_at is not None:
+    if labels:
+        for r in shown_rows:
+            pointer(labels[r], strip / 2, strip + (r - shown_rows.start + 0.5) * tall, MUTED)
+        for c in shown_columns:
+            pointer(labels[c], strip + (c - shown_columns.start + 0.5) * wide, strip / 2, MUTED)
+    elif row_at is not None:
         pointer(pair[0], strip / 2, strip + (row_at + 0.5) * tall)
-    if column_at is not None:
+    if column_at is not None and not labels:
         pointer(pair[1], strip + (column_at + 0.5) * wide, strip / 2)
     _hide_axes(ax)
 
@@ -449,8 +472,8 @@ def _list_rows(axes, lists, pointers, loc, scale, span, origin=0):
             bars(ax, values, {k: v for k, v in pointers.items() if v <= len(values)},
                  *scale, origin=origin if fits else 0,
                  span=max(span, len(values)), lanes=len(SCRATCH_CURSORS))
-        ax.set_title(f"{name}  (scratch)", fontsize=12, loc="left",
-                     pad=8, color=MUTED)
+        ax.set_title(name if name == "A" else f"{name}  (scratch)", fontsize=12,
+                     loc="left", pad=8, color=MUTED)
 
 
 @figure("array", needs=list)
@@ -643,9 +666,15 @@ def render_graph(frame):
     if looking and current is not None and edge[0] != current:
         looking = None
 
-    fig, ax = plt.subplots(figsize=(6.5, 5.0))
+    # A table goes below. With one row for each node, it gets their names.
+    tables = {k: v for k, v in sorted(lists_in(loc).items()) if is_grid(v) and all(
+        isinstance(row, list) for row in v)}
     # Set before measuring; node sizes depend on the axes size.
-    fig.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.01)
+    fig, ax, below = _stacked(4.9, map(_list_inches, tables.values()), 0.05, 0.05)
+    for table_ax, (name, rows) in zip(below, tables.items()):
+        square = all(len(row) == len(graph.nodes) for row in [rows, *rows])
+        grid(table_ax, rows, loc, list(map(str, graph.nodes)) if square else None)
+        table_ax.set_title(name, fontsize=12, loc="left", pad=8, color=MUTED)
     node_px = _graph_view(ax, pos, label_below=dist is not None)
     node_pt = node_px * 72.0 / ax.figure.dpi
     # The site shows figures at about 75% size, and at half size on a phone.
@@ -657,6 +686,7 @@ def render_graph(frame):
     # An unweighted graph has weight 1 throughout.
     weighted = any(w != 1 for _, _, w in graph.edges)
     pairs = {(u, v) for u, v, _ in graph.edges}
+    placed = []     # where the weights are
     for src, dst, weight in graph.edges:
         if src not in pos or dst not in pos:
             continue
@@ -686,6 +716,13 @@ def render_graph(frame):
             # Edges both ways share one line, so each weight sits by its own
             # arrowhead.
             along = 0.68 if (dst, src) in pairs else 0.5
+            # Off the middle if another weight is already there.
+            for along in (along, 0.35, 0.65):
+                spot = ax.transData.transform(
+                    (x0 + (x1 - x0) * along, y0 + (y1 - y0) * along))
+                if all(math.dist(spot, other) > 1.6 * small_pt for other in placed):
+                    break
+            placed.append(spot)
             ax.text(x0 + (x1 - x0) * along, y0 + (y1 - y0) * along,
                     number_text(weight),
                     fontsize=small_pt, ha="center", va="center", zorder=1.5,
@@ -835,7 +872,8 @@ def render_tree(frame, highlight=(), layout=(0, {})):
     levels = 1 + max((depth for _, _, depth in placed), default=0)
     # Taller for a deep tree, so its nodes stay big enough to read.
     deepest, reserved = layout
-    tree_height = max(4.6, 0.4 * max(levels, deepest))
+    levels = max(levels, deepest)
+    tree_height = max(4.6, 0.4 * levels)
     found = _node_lists(loc)
     lists = {name: found.get(name, []) for name in sorted({*reserved, *found})}
     margin = 0.02 * tree_height
@@ -919,6 +957,30 @@ def render_tree(frame, highlight=(), layout=(0, {})):
 
     _hide_axes(ax)
     return fig
+
+
+def heap_tree(frame):
+    """The step, with the heap in ``A`` added as a tree.
+
+    The heap is the first ``n`` values of ``A``, or all of them without an ``n``.
+    ``x`` is the position of the current node.
+    """
+    loc = frame["locals"]
+    values = loc.get("A", [])
+    size = min(loc.get("n", len(values)), len(values))
+
+    def node(x):
+        return None if x >= size else NodeView(
+            id=x, keys=[values[x]], children=[node(2 * x + 1), node(2 * x + 2)], meta={})
+
+    at = NodeView(id=loc.get("x"), keys=[], children=[], meta={})
+    return {**frame, "locals": {**loc, "tree": TreeView(node(0)), "node": at}}
+
+
+@figure("heap", needs=list)
+def render_heap(frame, **more):
+    """Draw the heap in ``A`` as a tree, with ``A`` itself below."""
+    return render_tree(heap_tree(frame), **more)
 
 
 # Largest node diameter in pixels.
@@ -1075,11 +1137,13 @@ def renderer(figure, frames=(), highlight=()):
     """A function that draws one frame as ``figure``, a key of RENDERERS.
 
     ``frames`` is the whole run, and ``highlight`` a set of values to mark. Only
-    the tree figure uses them.
+    the figures that draw a tree use them.
     """
-    if figure == "tree":
+    if figure == "heap":
+        frames = [heap_tree(frame) for frame in frames]
+    if figure in ("tree", "heap"):
         return functools.partial(
-            render_tree, highlight=highlight, layout=tree_layout(frames))
+            RENDERERS[figure], highlight=highlight, layout=tree_layout(frames))
     return RENDERERS[figure]
 
 

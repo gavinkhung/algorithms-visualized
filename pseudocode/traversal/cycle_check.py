@@ -2,9 +2,9 @@ def run(graph, start):
     ordering = []
     on_stack = set()  # entered, not yet finished ("grey")
     done = set()      # finished ("black")
-    for node in graph.nodes:
-        if node not in done:
-            found = yield from walk(graph, node, None, on_stack, done, ordering)
+    for start in graph.nodes:
+        if start not in done:
+            found = yield from walk(graph, start, None, on_stack, done, ordering)
             if found:
                 yield "cycle found"
                 return True

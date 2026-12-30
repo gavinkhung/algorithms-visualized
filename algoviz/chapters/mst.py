@@ -8,7 +8,7 @@ from pseudocode.mst import kruskal, maximum, prim
 def args(name, graph, options):
     if graph.directed:
         raise ValueError("Minimum spanning trees are defined for undirected graphs. "
-                         "Pick a non-`dag` shape.")
+                         "Pick a shape other than `dag` or `directed`.")
     # The other algorithms have no start node.
     return graph, start_node(graph, options["start"]) if name == "Prim" else graph.nodes[0]
 

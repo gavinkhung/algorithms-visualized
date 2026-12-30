@@ -101,7 +101,8 @@ a:has(img) .link-icon {
    colour's meaning. `lighten` lets the page show through their black
    background. */
 .dark iframe[src*="/embed/"],
-.dark .myst-card img {
+.dark .myst-card img,
+.dark figure img {
   filter: invert(0.92) hue-rotate(180deg);
   mix-blend-mode: lighten;
 }

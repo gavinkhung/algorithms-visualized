@@ -5,7 +5,9 @@
     python3 utils/validate.py mst hashing    # just those chapters
 
 Runs every algorithm on every kind of input, with each slider at its lowest, first and
-highest value, draws the last step of each, and looks for the chapter's page.
+highest value, and checks that the run fits in a downloaded GIF. Draws every step on the
+home page's input, and the first, last and one in between on the others. Looks for the
+chapter's page too.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import argparse
 import io
 import sys
 import traceback
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +27,9 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 
 from algoviz import chapters  # noqa: E402
+from algoviz.anim import thin  # noqa: E402
 from algoviz.chapter import Slider  # noqa: E402
+from algoviz.ui import DOWNLOAD_GIF_FRAMES  # noqa: E402
 
 
 def located(exc):
@@ -48,6 +53,15 @@ def picture(render, frame):
     return out.getvalue()
 
 
+def drawing_problems(render, frames, count):
+    """What goes wrong when ``count`` of the steps are drawn, spread over the run."""
+    for step, frame in thin(list(enumerate(frames, 1)), count):
+        try:
+            picture(render, frame)
+        except Exception as exc:  # noqa: BLE001
+            yield f"step {step} of {len(frames)}: {located(exc)}"
+
+
 def settings(chapter):
     """``(size, options)`` with each slider at its ends, and the rest as they start."""
     size = chapter.source.size
@@ -66,6 +80,10 @@ def algorithm_problems(chapter, name):
     run, render = chapter.run_card(name)
     if run.error:
         yield f"on the home page's input: {run.error}"
+        return
+    broken = list(drawing_problems(render, run.frames, len(run.frames)))
+    if broken:
+        yield f"on the home page's input, {broken[0]}"
         return
     if picture(render, run.frames[0]) == picture(render, run.frames[-1]):
         yield ("the first and last pictures are the same: does the figure know the "
@@ -92,8 +110,12 @@ def algorithm_problems(chapter, name):
             if run.error:
                 yield where + run.error
                 continue
+            if len(run.frames) > DOWNLOAD_GIF_FRAMES:
+                yield (f"{where}{len(run.frames)} steps, but a downloaded GIF holds "
+                       f"{DOWNLOAD_GIF_FRAMES}. Lower the slider's highest value")
+            for problem in drawing_problems(render, run.frames, 3):
+                yield where + problem
             try:
-                picture(render, run.frames[-1])
                 for frame in run.frames if chapter.readout else ():
                     chapter.readout(frame)
                 if chapter.warn:
@@ -135,16 +157,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("chapters", nargs="*", help="chapters to check; default is all")
     chosen = parser.parse_args().chapters or chapters.names()
-    failed = False
     for name in chosen:
         if name not in chapters.names():
             raise SystemExit(f"unknown chapter {name!r}; "
                              f"choose from {', '.join(chapters.names())}")
-        found = problems(name)
-        failed |= bool(found)
-        print(f"{'✗' if found else '✓'} {name}")
-        for problem in found:
-            print(f"  - {problem}")
+    failed = False
+    with ProcessPoolExecutor(max_workers=min(4, len(chosen))) as pool:
+        for name, found in zip(chosen, pool.map(problems, chosen)):
+            failed |= bool(found)
+            print(f"{'✗' if found else '✓'} {name}", flush=True)
+            for problem in found:
+                print(f"  - {problem}", flush=True)
     if failed:
         raise SystemExit(1)
 

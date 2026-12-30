@@ -82,6 +82,13 @@
     }, 250);
   })();
 </script>
+<script>
+  // The notebook reads its own address, so give it the page's
+  // `?algorithm=...`. This has to run before marimo starts.
+  if (window.frameElement && !location.search) {
+    history.replaceState(null, "", location.pathname + parent.location.search);
+  }
+</script>
 <style>
   /* marimo's notebook menu: not needed on a read-only page, and it sat under
      the site's theme toggle. */
@@ -139,4 +146,77 @@
         }
       });
   }, 1000);
+</script>
+<script>
+  // In the editor, tint the lines that ran since the last step, and mark the line
+  // the algorithm is at. A stylesheet, because the editor undoes changes to its text.
+  (function () {
+    var sheet = null, last = "", shown = "";
+    setInterval(function () {
+      var at = document.querySelector(".algoviz-lines");
+      var host = document.querySelector("marimo-code-editor");
+      var root = host && host.shadowRoot;
+      var content = root && root.querySelector(".cm-content");
+      // CodeMirror's own object, which knows the number of each line. It only
+      // draws the lines near the visible ones, so they cannot be counted.
+      var view = content && content.cmTile && content.cmTile.view;
+      if (!at || !view) return;
+      var doc = view.state.doc, now = Number(at.dataset.line);
+      if (at.dataset.line !== shown && now >= 1 && now <= doc.lines) {
+        shown = at.dataset.line;
+        var box = view.scrollDOM, row = view.lineBlockAt(doc.line(now).from);
+        if (row.top < box.scrollTop || row.bottom + 20 > box.scrollTop + box.clientHeight)
+          box.scrollTop = row.top - box.clientHeight / 2;
+      }
+      var place = {};
+      Array.from(content.children).forEach(function (child, i) {
+        if (child.classList.contains("cm-line"))
+          place[doc.lineAt(view.posAtDOM(child)).number] = i + 1;
+      });
+      function line(n) { return ".cm-content > :nth-child(" + (place[n] || 0) + ")"; }
+      var rules = at.dataset.ran.split(",").map(line).join() +
+        "{background:rgba(224,160,48,.16)}" + line(now) +
+        "{background:rgba(224,160,48,.34);box-shadow:inset 3px 0 #e0a030}";
+      var others = root.adoptedStyleSheets.filter(function (s) { return s !== sheet; });
+      if (rules === last && others.length < root.adoptedStyleSheets.length) return;
+      // A new sheet each time: Chrome can leave a line tinted if the old one changes.
+      sheet = new CSSStyleSheet();
+      sheet.replaceSync((last = rules));
+      root.adoptedStyleSheets = others.concat(sheet);
+    }, 50);
+  })();
+</script>
+<script>
+  // Left and right step, and P plays, anywhere on the page but in a control that
+  // uses the keys itself.
+  (function () {
+    var LABELS = { ArrowLeft: "\u2039\u00a0step", ArrowRight: "step\u00a0\u203a" };
+    function press(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      var target = event.composedPath()[0];
+      if (target.closest && target.closest("input, textarea, select, [contenteditable], [role=slider]"))
+        return;
+      var button;
+      if (LABELS[event.key])
+        document.querySelectorAll("marimo-button").forEach(function (host) {
+          var found = host.shadowRoot && host.shadowRoot.querySelector("button");
+          if (found && found.textContent.trim() === LABELS[event.key]) button = found;
+        });
+      else if (event.key === "p") {
+        var play = document.querySelector("marimo-switch");
+        button = play && play.shadowRoot.querySelector("[role=switch]");
+      }
+      if (!button) return;
+      event.preventDefault();
+      button.click();
+    }
+    document.addEventListener("keydown", press);
+    if (window.parent !== window) {
+      window.parent.document.addEventListener("keydown", press);
+      // The page outlives this frame when the reader moves to another chapter.
+      window.addEventListener("pagehide", function () {
+        window.parent.document.removeEventListener("keydown", press);
+      });
+    }
+  })();
 </script>
