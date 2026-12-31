@@ -13,7 +13,7 @@ import algoviz.draw
 from algoviz import chapters
 from algoviz.chapter import HELPERS, Card, Slider, Values
 from algoviz.chapters.array_sorting import CHAPTER as sorting_presets
-from utils.validate import algorithm_problems, problems
+from utils.validate import EDITOR_WIDTH, algorithm_problems, problems, warnings
 
 
 def check(condition, message):
@@ -377,6 +377,32 @@ def test_downloads_frame_and_animation():
                       algoviz.draw.render_array, None, name="insertion")
     for want in ("Download frame (PNG)", "Download animation (GIF)"):
         check(want in out.text, f"missing {want!r}")
+
+
+def test_an_animation_can_be_centred_on_a_larger_canvas():
+    """With a size, a GIF is that big with the figure in its middle, and a smaller size is refused."""
+    import io
+
+    from PIL import Image
+
+    from algoviz.anim import gif_bytes, pictures
+
+    frames, _ = algoviz.capture(
+        sorting_presets.sources["Insertion Sort"], entry="sort", args=([3, 1, 2],))
+    plain = pictures(frames[:1], algoviz.draw.render_array)[0]
+    size = (plain.width + 100, plain.height + 200)
+    data, _ = gif_bytes(frames, algoviz.draw.render_array, size=size)
+    card = Image.open(io.BytesIO(data)).convert("RGB")
+    check(card.size == size, f"the GIF is {card.size}, not {size}")
+    white = (255, 255, 255)
+    for name, box in {"top": (0, 0, size[0], 100), "bottom": (0, size[1] - 100, *size),
+                      "left": (0, 0, 50, size[1]), "right": (size[0] - 50, 0, *size)}.items():
+        check(card.crop(box).getcolors() == [((box[2] - box[0]) * (box[3] - box[1]), white)],
+              f"the {name} margin is not blank")
+    check(card.crop((50, 100, size[0] - 50, size[1] - 100)).getcolors(1 << 16) != [(plain.width * plain.height, white)],
+          "the figure is not in the middle")
+    with pytest.raises(ValueError, match="larger than"):
+        gif_bytes(frames, algoviz.draw.render_array, size=(100, 100))
 
 
 @pytest.mark.parametrize("name", chapters.names())
@@ -1177,6 +1203,65 @@ def test_validate_finds_runs_too_long_for_a_gif(monkeypatch):
     assert "input of size 20: 210 steps, but a downloaded GIF holds 100" in found
 
 
+def algorithm_chapter(tmp_path, code, **change):
+    """A chapter whose only algorithm is ``code``."""
+    import dataclasses
+    from types import SimpleNamespace
+
+    path = tmp_path / "mine.py"
+    path.write_text(code)
+    chapter = chapters.load(change.pop("like", "hashing"))
+    return dataclasses.replace(chapter, algorithms={
+        "Mine": SimpleNamespace(__file__=str(path), run=None, sort=None)}, cards={}, **change)
+
+
+def test_validate_tries_the_sliders_together(tmp_path):
+    # Too long only where neither slider is at an end.
+    chapter = algorithm_chapter(tmp_path, """
+def run(A, v, nbuckets):
+    buckets = [[] for _ in range(nbuckets)]
+    for i in range(130 if len(A) == 9 and nbuckets == 7 else 3):
+        buckets[0] = [i]
+        yield
+""")
+    found = " ".join(algorithm_problems(chapter, "Mine"))
+    assert "input of size 9, buckets 7, v 2: 130 steps" in found
+
+
+def test_validate_finds_values_that_are_not_recorded(tmp_path):
+    chapter = algorithm_chapter(tmp_path, """
+from fractions import Fraction
+
+def sort(A):
+    A[:] = [Fraction(v, 3) for v in A]
+    yield
+""", like="array_sorting", figure="array")
+    found = " ".join(algorithm_problems(chapter, "Mine"))
+    assert "`A` holds something that is not recorded, and shows as <opaque>" in found
+
+
+def test_validate_warns_about_wide_code(tmp_path, monkeypatch):
+    fits, wide = "#" * EDITOR_WIDTH, "#" * (EDITOR_WIDTH + 1)
+    chapter = algorithm_chapter(tmp_path, f"{fits}\n{wide}\n{fits}\n{wide}\n")
+    monkeypatch.setattr(chapters, "load", lambda name: chapter)
+    [warning] = warnings("mine")
+    assert warning.startswith("Mine: ") and warning.endswith(": 2, 4")
+
+
+@pytest.mark.parametrize("n", [3, 10])     # a long chain is folded
+def test_every_entry_equal_to_the_item_is_red(n):
+    from matplotlib.colors import to_rgba
+
+    from algoviz import draw
+
+    fig = draw.render_buckets({"locals": {"buckets": [[7, 3] + [7] * (n - 2), [7]],
+                                          "b": 0, "item": 7}})
+    red = [patch for patch in fig.axes[0].patches
+           if patch.get_facecolor() == to_rgba(draw.NODE_CURRENT)]
+    shown = [text.get_text() for text in fig.axes[0].texts if text.get_color() == "white"]
+    assert set(shown) == {"7"} and len(red) == len(shown) + 1     # and the bucket
+
+
 def test_steps_are_numbered_and_all_in_one_picture(monkeypatch):
     from utils import steps
 
@@ -1189,6 +1274,32 @@ def test_steps_are_numbered_and_all_in_one_picture(monkeypatch):
     assert len(texts) == steps.MOST and page.width == steps.COLUMNS * steps.WIDTH
     numbers = [int(text.split("/")[0]) for text in texts]
     assert numbers == sorted(set(numbers)) and numbers[0] == 1 and numbers[-1] == 30
+
+
+def test_steps_does_not_cut_captions(monkeypatch):
+    from utils import steps
+
+    texts = []
+    monkeypatch.setattr(steps.ImageDraw.ImageDraw, "text",
+                        lambda self, at, text, **_: texts.append(text))
+    run, render = chapters.load("array_sorting").run_card("Merge Sort")
+    caption = "a long caption that goes on " * 4
+    short, long = (steps.sheet([{**run.frames[0], "label": label}], render)
+                   for label in ("short", caption))
+    assert " ".join(texts[1].split()) == "1/1 " + caption.strip()
+    assert max(map(len, texts[1].splitlines())) <= 52 and long.height > short.height
+
+
+def test_steps_draws_the_pages_input_and_the_ends_of_each_slider():
+    from utils.steps import page_runs
+
+    hashing, walks = chapters.load("hashing"), chapters.load("graph_traversal")
+    runs = {ending: run for ending, run, _ in page_runs(hashing, "Separate Chaining")}
+    assert set(runs) == {"page", "n_3", "n_18", "buckets_2", "buckets_24"}
+    assert len(runs["buckets_2"].frames[0]["locals"]["buckets"]) == 2
+    # The page starts with a kind that this algorithm refuses, so the card's is used.
+    assert all(run.frames and not run.error
+               for _, run, _ in page_runs(walks, "Topological Sort"))
 
 
 def test_the_notebook_starts_with_fresh_imports():

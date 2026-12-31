@@ -2,6 +2,8 @@
 
 Live site: <https://algorithms-visualized.com>
 
+[![Scrolling through the home page of Algorithms Visualized](gifs/home.gif)](https://algorithms-visualized.com)
+
 Install Homebrew, uv and Node.js:
 
 ```bash

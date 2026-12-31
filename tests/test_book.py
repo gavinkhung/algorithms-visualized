@@ -45,3 +45,21 @@ def test_home_page_cards_open_their_own_algorithm():
     known = {(f"/{pages[chapter].replace('_', '-')}/?algorithm={ui.slug(name)}", name)
              for chapter in pages for name in chapters.load(chapter).algorithms}
     assert links and set(links) <= known
+
+
+def test_home_page_animations_of_a_chapter_share_one_size(tmp_path):
+    """A chapter's cards line up: its GIFs are all as big as its largest figure."""
+    import importlib.util
+
+    from PIL import Image
+
+    path = ROOT / "utils" / "make_gifs.py"
+    spec = importlib.util.spec_from_file_location("make_gifs", path)
+    make_gifs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make_gifs)
+
+    # Hashing's figures differ in height: a probing table is one row, chaining has chains.
+    written, failed = make_gifs.build("hashing", tmp_path)
+    assert failed == 0 and len(written) == len(chapters.load("hashing").algorithms)
+    sizes = {Image.open(gif).size for gif in written}
+    assert len(sizes) == 1, sizes

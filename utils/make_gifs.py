@@ -29,22 +29,38 @@ def slug(name):
 
 
 def build(chapter, out_dir):
-    written, failed = [], 0
+    """Write a GIF of each of the chapter's algorithms, all of them one size.
+
+    A chapter is one section of cards on the home page, so its animations share
+    the size of the largest one and its cards line up.
+    """
+    runs, failed = {}, 0
     for name in chapters.load(chapter).algorithms:
-        target = out_dir / f"{chapter}_{slug(name)}.gif"
         run, render = chapters.load(chapter).run_card(name)
         if run.error:
             print(f"  SKIP {chapter}/{name}: {run.error}")
             failed += 1
             continue
+        if not run.frames:
+            print(f"  FAIL {chapter}/{name}: no frames to animate")
+            failed += 1
+            continue
         try:
-            count = anim.to_gif(run.frames, target, render)
+            runs[name] = anim.rendered(anim.thin(run.frames), render)
         except Exception as exc:  # noqa: BLE001
             print(f"  FAIL {chapter}/{name}: {type(exc).__name__}: {exc}")
             failed += 1
-            continue
-        size = target.stat().st_size
-        print(f"  {target.name}  ({count} frames, {size // 1024} KB)")
+    if not runs:
+        return [], failed
+
+    sizes = [anim.extent(images) for images in runs.values()]
+    size = max(w for w, _ in sizes), max(h for _, h in sizes)
+    written = []
+    for name, images in runs.items():
+        target = out_dir / f"{chapter}_{slug(name)}.gif"
+        target.write_bytes(anim.encode(anim.pad(images, size)))
+        print(f"  {target.name}  ({len(images)} frames, {size[0]}x{size[1]}, "
+              f"{target.stat().st_size // 1024} KB)")
         written.append(target)
     return written, failed
 

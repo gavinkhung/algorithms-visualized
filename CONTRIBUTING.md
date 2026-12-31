@@ -27,9 +27,8 @@ Stop at the first line that fits:
    build makes its animation, `book/gifs/<chapter>_<name in the menu>.gif`, in lower case
    with underscores.
 
-The largest input can take at most 100 steps, which is what a downloaded GIF holds.
-`make validate` checks this, but moves one slider at a time. If the chapter has two that
-make runs longer, try both at their highest.
+A run can take at most 100 steps, which is what a downloaded GIF holds. `make validate`
+checks this with every combination of the sliders.
 
 ### Variable names the figures look for
 
@@ -47,7 +46,7 @@ and to this table.
 | Trees | Any `Tree`. `node`, `cur` or `current` is the red node. Every list gets a row below. |
 | Heaps | `A` is the heap, and `n` is how many of its values are in it. `x` is the position of the red node. |
 | Recursive calls | Any function that calls itself. `l` or `lo` and `h` or `hi` say which part of `A` a call works on. Without them, a call shows its first number or name. |
-| Hash tables | `buckets` is the table: a list of lists for chaining, or a flat list for probing. `b`, `idx` or `slot` is the red bucket, and `item` the red entry in its chain. |
+| Hash tables | `buckets` is the table: a list of lists for chaining, or a flat list for probing. `b`, `idx` or `slot` is the red bucket, and the entries equal to `item` in its chain are red too. |
 | Graphs | Any `Graph`, with the names below. A list of lists gets a table below. |
 
 | In a graph | Names, first match wins |
@@ -138,17 +137,19 @@ make notebook CHAPTER=mst
 
 ## Check it
 
-1. Look for mistakes in one chapter. This takes a few seconds:
+1. Look for mistakes in one chapter. This takes up to a minute:
 
    ```bash
    make validate CHAPTER=mst
    ```
 
-   It runs every algorithm of the chapter on every kind of input, with each slider at both
-   ends, and lists what is wrong. It draws every step on the home page's input, and three
-   steps on the others. Without `CHAPTER` it checks all of them.
+   It runs every algorithm of the chapter on every kind of input, with every combination of
+   the sliders, and lists what is wrong. It draws every step on the home page's input, and
+   three steps with each slider at its ends. A line with a `!` is only a warning: code that
+   is too wide for the page's editor. Without `CHAPTER` it checks all of them.
 2. Look at the steps. This puts up to 24 of them in one picture for each algorithm, in
-   `build/steps/`:
+   `build/steps/`. There is one for the home page's input, one for the input that the page
+   starts with (`_page`), and a smaller one for each end of a slider, such as `_n_12`:
 
    ```bash
    make steps CHAPTER=mst

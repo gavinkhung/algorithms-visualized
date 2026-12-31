@@ -4,16 +4,17 @@
     python3 utils/validate.py                # all of them
     python3 utils/validate.py mst hashing    # just those chapters
 
-Runs every algorithm on every kind of input, with each slider at its lowest, first and
-highest value, and checks that the run fits in a downloaded GIF. Draws every step on the
-home page's input, and the first, last and one in between on the others. Looks for the
-chapter's page too.
+Runs every algorithm on every kind of input, with every combination of the sliders, and
+checks that the run fits in a downloaded GIF. Draws every step on the home page's input,
+and with each slider at its ends, the first, last and one in between. Looks for the
+chapter's page too, and warns about code that is too wide for it.
 """
 
 from __future__ import annotations
 
 import argparse
 import io
+import itertools
 import sys
 import traceback
 from concurrent.futures import ProcessPoolExecutor
@@ -28,8 +29,12 @@ matplotlib.use("Agg")
 
 from algoviz import chapters  # noqa: E402
 from algoviz.anim import thin  # noqa: E402
+from algoviz.capture import OPAQUE  # noqa: E402
 from algoviz.chapter import Slider  # noqa: E402
 from algoviz.ui import DOWNLOAD_GIF_FRAMES  # noqa: E402
+
+# Characters of a line that the page's editor shows on a small laptop.
+EDITOR_WIDTH = 62
 
 
 def located(exc):
@@ -56,6 +61,11 @@ def picture(render, frame):
 def drawing_problems(render, frames, count):
     """What goes wrong when ``count`` of the steps are drawn, spread over the run."""
     for step, frame in thin(list(enumerate(frames, 1)), count):
+        for name, value in frame["locals"].items():
+            if repr(OPAQUE) in repr(value):
+                yield (f"step {step} of {len(frames)}: `{name}` holds something that is not "
+                       f"recorded, and shows as {OPAQUE}. Use numbers, text, lists, dicts, "
+                       "sets or a data structure")
         try:
             picture(render, frame)
         except Exception as exc:  # noqa: BLE001
@@ -75,6 +85,15 @@ def settings(chapter):
                 yield size.first, first | {key: value}
 
 
+def combinations(chapter):
+    """``(size, options)`` for every combination of the sliders."""
+    sliders = {key: spec for key, spec in chapter.options.items() if isinstance(spec, Slider)}
+    first = {key: spec.first for key, spec in chapter.options.items()}
+    for n, *values in itertools.product(*(
+            range(s.low, s.high + 1) for s in (chapter.source.size, *sliders.values()))):
+        yield n, first | dict(zip(sliders, values))
+
+
 def algorithm_problems(chapter, name):
     """What goes wrong on the home page's input, and on each kind of input."""
     run, render = chapter.run_card(name)
@@ -89,9 +108,10 @@ def algorithm_problems(chapter, name):
         yield ("the first and last pictures are the same: does the figure know the "
                "names of the variables?")
 
-    ran = False
+    ran, longest = False, (0, "")
+    drawn = list(settings(chapter))
     for kind in chapter.source.kinds:
-        for n, options in settings(chapter):
+        for n, options in drawn + [c for c in combinations(chapter) if c not in drawn]:
             where = ", ".join([f"on {kind} input of size {n}",
                                *(f"{key} {value}" for key, value in options.items())])
             where += ": "
@@ -110,9 +130,9 @@ def algorithm_problems(chapter, name):
             if run.error:
                 yield where + run.error
                 continue
-            if len(run.frames) > DOWNLOAD_GIF_FRAMES:
-                yield (f"{where}{len(run.frames)} steps, but a downloaded GIF holds "
-                       f"{DOWNLOAD_GIF_FRAMES}. Lower the slider's highest value")
+            longest = max(longest, (len(run.frames), where))
+            if (n, options) not in drawn:
+                continue
             for problem in drawing_problems(render, run.frames, 3):
                 yield where + problem
             try:
@@ -122,6 +142,10 @@ def algorithm_problems(chapter, name):
                     chapter.warn(name, run.frames, args)
             except Exception as exc:  # noqa: BLE001
                 yield where + located(exc)
+    steps, where = longest
+    if steps > DOWNLOAD_GIF_FRAMES:
+        yield (f"{where}{steps} steps, but a downloaded GIF holds "
+               f"{DOWNLOAD_GIF_FRAMES}. Take fewer steps, or lower a slider's highest value")
     if not ran:
         yield "the chapter refuses every kind of input"
 
@@ -153,6 +177,18 @@ def problems(name):
     return found + list(page_problems(name))
 
 
+def warnings(name):
+    """What may be fine, but is worth a look, as a list of messages."""
+    try:
+        sources = chapters.load(name).sources
+    except Exception:  # noqa: BLE001
+        return []   # already one of the problems
+    wide = {algorithm: [str(i) for i, line in enumerate(code.splitlines(), 1)
+                        if len(line) > EDITOR_WIDTH] for algorithm, code in sources.items()}
+    return [f"{algorithm}: the page's editor cuts off lines longer than {EDITOR_WIDTH} "
+            f"characters: {', '.join(lines)}" for algorithm, lines in wide.items() if lines]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("chapters", nargs="*", help="chapters to check; default is all")
@@ -168,6 +204,8 @@ def main():
             print(f"{'✗' if found else '✓'} {name}", flush=True)
             for problem in found:
                 print(f"  - {problem}", flush=True)
+            for warning in warnings(name):
+                print(f"  ! {warning}", flush=True)
     if failed:
         raise SystemExit(1)
 

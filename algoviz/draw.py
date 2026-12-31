@@ -1088,12 +1088,12 @@ def render_buckets(frame):
 
         if chained:
             items = bucket if isinstance(bucket, list) else []
-            at = items.index(loc["item"]) \
-                if hot and loc.get("item") in items else None
-            for depth, (text, index) in enumerate(_fold(items, at)):
+            # Equal entries look the same, so all of them are marked.
+            marked = [j for j, v in enumerate(items) if hot and v == loc.get("item")]
+            for depth, (text, index) in enumerate(_fold(items, max(marked, default=None))):
                 y = -0.5 - depth * 0.62
                 more = index is None
-                here = not more and index == at
+                here = index in marked
                 ax.add_patch(plt.Rectangle(
                     (i - cell_w / 2, y), cell_w, 0.5, zorder=2,
                     facecolor=NODE_CURRENT if here
